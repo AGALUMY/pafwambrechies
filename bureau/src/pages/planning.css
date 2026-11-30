@@ -242,6 +242,8 @@
 .agenda-bloc-pole { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .agenda-bloc-compte { font-weight: 650; font-variant-numeric: tabular-nums; }
 .agenda-bloc-noms { opacity: .85; overflow: hidden; text-overflow: ellipsis; }
+.agenda-bloc.court { flex-direction: row; align-items: center; gap: 6px; white-space: nowrap; padding-top: 0; padding-bottom: 0; }
+.agenda-bloc.court .agenda-bloc-pole { flex: 0 1 auto; min-width: 0; }
 .agenda-couleur-0 { --c: var(--agenda-0); } .agenda-couleur-1 { --c: var(--agenda-1); } .agenda-couleur-2 { --c: var(--agenda-2); }
 .agenda-couleur-3 { --c: var(--agenda-3); } .agenda-couleur-4 { --c: var(--agenda-4); } .agenda-couleur-5 { --c: var(--agenda-5); }
 .agenda-couleur-6 { --c: var(--agenda-6); } .agenda-couleur-7 { --c: var(--agenda-7); }

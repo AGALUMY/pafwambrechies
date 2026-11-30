@@ -27,4 +27,12 @@ describe('agenda', () => {
     expect(nombre).toBe(2);
     expect([colonneDe.get(1), colonneDe.get(3), colonneDe.get(2)]).toEqual([0, 1, 0]);
   });
+  it('réunit les créneaux qui se suivent avec les mêmes personnes', () => {
+    const inauguration: PoleDuJour = { ...accueil, id: 4, nom: 'Inauguration', personnes: 4, besoins_par_creneau: {}, horaires: { debut: '18:30', fin: '21:00', dureeMinutes: 30 } };
+    const inscrits = ['18:30', '19:00'].flatMap((debut) => [
+      { pole_id: 4, jour: '2026-12-13', debut, membre: 'moi', nom: 'Andy' }, { pole_id: 4, jour: '2026-12-13', debut, membre: 'fred', nom: 'Frederic P' },
+    ]).concat(['19:30', '20:00', '20:30'].map((debut) => ({ pole_id: 4, jour: '2026-12-13', debut, membre: 'moi', nom: 'Andy' })));
+    const blocs = blocsDuPole(inauguration, inscrits, { debut: 1080, fin: 1260 }, 'moi');
+    expect(blocs.map((b) => `${b.heure}-${b.fin} ${b.pris}/${b.besoin}`)).toEqual(['18:30-19:30 2/4', '19:30-21:00 1/4']);
+  });
 });

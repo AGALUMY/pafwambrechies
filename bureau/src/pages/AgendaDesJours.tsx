@@ -60,14 +60,16 @@ function PistesDuJour({ poles, planning, echelle, moi, couleurDe, onOuvrir }: Pr
 }
 
 function BlocDuCreneau({ bloc, couleur, onOuvrir }: { bloc: BlocDAgenda; couleur: number; onOuvrir: () => void }) {
-  const libelle = libelleDeTranche(bloc.heure, bloc.pole.horaires.dureeMinutes);
+  const libelle = libelleDeTranche(bloc.heure, bloc.minutes);
   const etat = bloc.pris >= bloc.besoin ? 'plein' : 'manque';
+  // Moins d'une heure : tout sur une ligne, sinon le texte déborde du bloc.
+  const estCourt = bloc.minutes < 60;
   return (
-    <button className={`agenda-bloc agenda-couleur-${couleur} ${etat}${bloc.estAMoi ? ' a-moi' : ''}`}
+    <button className={`agenda-bloc agenda-couleur-${couleur} ${etat}${bloc.estAMoi ? ' a-moi' : ''}${estCourt ? ' court' : ''}`}
       style={{ top: `${bloc.haut}%`, height: `${bloc.hauteur}%` }} onClick={onOuvrir}
       title={`${bloc.pole.nom} · ${libelle} · ${bloc.pris}/${bloc.besoin}${bloc.noms.length ? ` : ${bloc.noms.join(', ')}` : ''}`}>
       <span className="agenda-bloc-pole">{bloc.pole.nom}</span>
-      <span className="agenda-bloc-compte">{bloc.pris}/{bloc.besoin}</span>
+      <span className="agenda-bloc-compte">{libelle} · {bloc.pris}/{bloc.besoin}</span>
       {bloc.noms.length > 0 && <span className="agenda-bloc-noms">{bloc.noms.join(', ')}</span>}
     </button>
   );
