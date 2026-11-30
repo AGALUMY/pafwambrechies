@@ -660,3 +660,5 @@ input.tache-prevue { padding: 6px 10px; font-size: 13.5px; }
 .bouton-retour { justify-content: flex-start; width: 100%; margin: 0; color: var(--muted); }
 .formulaire-retour { display: grid; gap: 16px; } .formulaire-retour .seg { justify-self: start; }
 .formulaire-retour .nom-capture { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.choix-association { display: grid; gap: 4px; padding: 0 6px; }
+.choix-association select { min-height: 44px; }

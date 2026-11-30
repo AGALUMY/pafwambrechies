@@ -262,7 +262,7 @@ function Shell({ userId }: { userId: string }) {
         onMenu={() => setMenuOuvert(true)}
         discussion={<button className="icon-btn" onClick={() => setChatOpen(true)} aria-label="Discussion du bureau"><Icon name="chat" size={20} /><UnreadDot tenant={profile.tenant_id} /></button>}
       />
-      <NavigationDuBureau pages={pages.filter((p) => !p.cache)} pageActive={page.cache ? 'pilotage' : page.path} association={association} logo={logo} profile={profile} estOuvert={menuOuvert} onFermer={() => setMenuOuvert(false)} />
+      <NavigationDuBureau pages={pages.filter((p) => !p.cache)} pageActive={page.cache ? 'pilotage' : page.path} association={association} logo={logo} profile={profile} estPlateforme={plateforme} estOuvert={menuOuvert} onFermer={() => setMenuOuvert(false)} />
       <main>
         {!page.enTetePropre && <header className="page-head">
           <div>
