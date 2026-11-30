@@ -4,10 +4,11 @@ import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '@/lib/config';
+import { creerStockageAvecMemoire } from '@/lib/stockage-de-session';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
-    storage: localStorage,
+    storage: creerStockageAvecMemoire(localStorage),
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
