@@ -17,6 +17,8 @@ import { useTenantConfig } from '@/lib/tenant-config';
 import { useBandListStyle, useTheme } from '@/theme';
 import { useMargeDeLecture } from '@/components/zone-de-lecture';
 import { useEspaceSousOnglets } from '@/hooks/use-espace-sous-onglets';
+import { useMesTaches } from '@/hooks/use-mes-taches';
+import { phraseDeMesTaches } from '@/lib/mes-taches';
 
 // Three kinds of things, kept apart: what the association offers beyond the tabs ("Communauté",
 // in its color), the member's own settings ("Mon espace", in grey, opened by their name), and the
@@ -90,12 +92,7 @@ export default function PlusScreen() {
                   badge={unread.total}
                   onPress={() => router.push('/plus/bureau/discussion')}
                 />
-                <BureauRow
-                  icon="clipboard"
-                  title="Pilotage bureau"
-                  subtitle="Actions et tâches du bureau"
-                  onPress={() => router.push('/plus/bureau')}
-                />
+                <LigneDuPilotage />
                 <BureauRow
                   icon="shield"
                   title="Administration"
@@ -201,17 +198,34 @@ function BureauBlock({ children }: { children: ReactNode }) {
   );
 }
 
+/** « Pilotage bureau », avec une pastille quand des tâches attendent : rouge s'il y en a en retard. */
+function LigneDuPilotage() {
+  const mesTaches = useMesTaches();
+  return (
+    <BureauRow
+      icon="clipboard"
+      title="Pilotage bureau"
+      subtitle={phraseDeMesTaches(mesTaches) ?? 'Actions et tâches du bureau'}
+      badge={mesTaches.aFaire}
+      estUrgent={mesTaches.enRetard > 0}
+      onPress={() => router.push('/plus/bureau')}
+    />
+  );
+}
+
 function BureauRow({
   icon,
   title,
   subtitle,
   badge,
+  estUrgent,
   onPress,
 }: {
   icon: IconName;
   title: string;
   subtitle?: string;
   badge?: number;
+  estUrgent?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -231,8 +245,8 @@ function BureauRow({
         )}
       </View>
       {!!badge && (
-        <View style={styles.badge}>
-          <Text variant="caption" style={styles.badgeText}>
+        <View style={[styles.badge, estUrgent && styles.badgeUrgent]}>
+          <Text variant="caption" style={[styles.badgeText, estUrgent && styles.badgeTextUrgent]}>
             {badge > 99 ? '99+' : badge}
           </Text>
         </View>
@@ -284,6 +298,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { color: '#1F2937', fontWeight: '800' },
+  badgeUrgent: { backgroundColor: '#DC2626' },
+  badgeTextUrgent: { color: '#FFFFFF' },
   white: { color: '#FFFFFF' },
   whiteSoft: { color: 'rgba(255,255,255,0.75)' },
 });
