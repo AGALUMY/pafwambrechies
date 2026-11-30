@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   changerLesBesoinsDuJour, copierLePoleVers, estAbsentCeJour, joursEntre, manqueParJour, periodeDeLAction, poleDuJour,
-  jourAOuvrir, messageDeRelanceDesJours, resumeDeTousLesJours, type JourDuPlanning, type PoleBrut,
+  decalerLaDate, ecartEnJours, jourAOuvrir, joursAAligner, messageDeRelanceDesJours, resumeDeTousLesJours, type JourDuPlanning, type PoleBrut,
 } from './jours';
 
 const stand: PoleBrut = { id: 1, nom: 'Stand', personnes: 2, ordre: 0, jours_exclus: [], besoins_par_creneau: { '10:00': 1, '2026-12-13 10:00': 4, '2026-12-13 12:00': 0 } };
@@ -73,5 +73,18 @@ describe('relance et jour à ouvrir', () => {
   it('ouvre le prochain jour à venir, sinon le dernier', () => {
     expect(jourAOuvrir([samedi, dimanche], '2026-12-14')?.jour).toBe('2026-12-14');
     expect(jourAOuvrir([samedi, dimanche], '2026-12-20')?.jour).toBe('2026-12-14');
+  });
+});
+
+describe('la période de la fiche et le planning', () => {
+  it('ajoute les jours manquants après le dernier', () => {
+    expect(joursAAligner(['2026-12-12', '2026-12-13'], '2026-12-15')).toEqual({ aAjouter: ['2026-12-14', '2026-12-15'], aRetirer: [] });
+  });
+  it('retire les jours après la nouvelle fin, sans toucher ceux du milieu', () => {
+    expect(joursAAligner(['2026-12-12', '2026-12-14', '2026-12-16'], '2026-12-14')).toEqual({ aAjouter: [], aRetirer: ['2026-12-16'] });
+  });
+  it('décale une date et mesure un écart', () => {
+    expect(decalerLaDate('2026-12-30', 3)).toBe('2027-01-02');
+    expect(ecartEnJours('2026-12-12', '2026-12-14')).toBe(2);
   });
 });

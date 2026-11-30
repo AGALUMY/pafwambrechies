@@ -118,3 +118,26 @@ export function messageDeRelanceDesJours(titre: string, periode: string, resume:
 export function jourAOuvrir(jours: JourDuPlanning[], aujourdhui: string): JourDuPlanning | undefined {
   return jours.find((j) => j.jour >= aujourdhui) ?? jours.at(-1);
 }
+
+/**
+ * Quand on change le dernier jour d'une action dans sa fiche (« Du … au … ») et qu'elle a déjà un
+ * planning : les jours à ajouter après le dernier, et ceux à retirer après la nouvelle fin. Les
+ * jours du milieu (qui ne se suivent pas forcément) ne bougent pas.
+ */
+export function joursAAligner(jours: string[], fin: string): { aAjouter: string[]; aRetirer: string[] } {
+  const dernier = [...jours].sort().at(-1);
+  if (!dernier) return { aAjouter: [], aRetirer: [] };
+  const lendemain = joursEntre(dernier, fin).slice(1);
+  return { aAjouter: lendemain, aRetirer: jours.filter((j) => j > fin) };
+}
+
+/** Décale une date de plusieurs jours (« 2026-12-12 » + 2 → « 2026-12-14 »). */
+export function decalerLaDate(jour: string, nombreDeJours: number): string {
+  const date = new Date(`${jour}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + nombreDeJours);
+  return date.toISOString().slice(0, 10);
+}
+
+/** Le nombre de jours entre deux dates. */
+export const ecartEnJours = (de: string, a: string) =>
+  Math.round((new Date(`${a}T12:00:00Z`).getTime() - new Date(`${de}T12:00:00Z`).getTime()) / 86400000);

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { decalerLaDate, ecartEnJours, joursAAligner } from '../jours';
 import { supabase, today, toast, type Action, type Tache } from '../lib';
 import {
-  brouillonDepuisModele, decalerLesTaches, type BrouillonAction, type ModeleAction, type Priorite, type TacheBrouillon,
+  decalerLesTaches, type BrouillonAction, type Priorite, type TacheBrouillon,
 } from '../modeles-actions';
 
 // L'état de la fiche d'une action du Pilotage.
@@ -13,13 +14,39 @@ import {
 
 const DELAI_ENREGISTREMENT_MS = 700;
 
-export type ChampsAction = { emoji: string; titre: string; date_action: string; referent: string; statut: Action['statut']; budget: string };
+/** date_fin vide : l'action tient en un jour. */
+export type ChampsAction = { emoji: string; titre: string; date_action: string; date_fin: string; referent: string; statut: Action['statut']; budget: string };
 export type NouvelleTache = { libelle: string; responsable: string; echeance: string; priorite: Priorite };
 
 const valeursAEnregistrer = (f: ChampsAction) => ({
   emoji: f.emoji.trim() || null, titre: f.titre.trim(), date_action: f.date_action,
+  date_fin: f.date_fin && f.date_fin > f.date_action ? f.date_fin : null,
   referent: f.referent || null, statut: f.statut, budget: f.budget ? Number(f.budget) : null,
 });
+
+/**
+ * Une action qui a déjà un planning suit son dernier jour : les jours manquants s'ajoutent (avec
+ * les horaires du dernier jour), ceux d'après se retirent. Un jour qui a des inscrits ne se retire
+ * pas d'ici : le bureau le retire depuis le planning, en connaissance de cause.
+ */
+async function alignerLePlanningSurLaPeriode(actionId: number, fin: string): Promise<string | null> {
+  const [{ data: jours }, { data: inscrits }] = await Promise.all([
+    supabase.from('jours_action').select('jour, debut, fin, duree_minutes').eq('action_id', actionId).order('jour'),
+    supabase.rpc('inscrits_de_l_action', { p_action: actionId }),
+  ]);
+  const lignes = (jours as { jour: string; debut: string; fin: string; duree_minutes: number }[] | null) ?? [];
+  if (!lignes.length) return null;
+  const { aAjouter, aRetirer } = joursAAligner(lignes.map((j) => j.jour), fin);
+  const occupes = new Set(((inscrits as { jour: string }[] | null) ?? []).map((i) => i.jour));
+  const retirables = aRetirer.filter((j) => !occupes.has(j));
+  const modele = lignes.at(-1)!;
+  if (aAjouter.length) await supabase.from('jours_action').insert(aAjouter.map((jour) => ({ action_id: actionId, jour, debut: modele.debut, fin: modele.fin, duree_minutes: modele.duree_minutes })));
+  if (retirables.length) await supabase.from('jours_action').delete().eq('action_id', actionId).in('jour', retirables);
+  if (retirables.length === aRetirer.length) return null;
+  toast('Des bénévoles sont inscrits après cette date : retirez ces jours depuis le planning.', 'error');
+  // Le dernier jour réellement gardé, pour que la fiche affiche la vraie fin.
+  return aRetirer.filter((j) => occupes.has(j)).sort().at(-1)!;
+}
 
 /** Enregistre l'action, puis ses tâches prévues (confiées au référent). Rend son identifiant, ou null. */
 async function creerActionAvecTaches(champs: ChampsAction, tachesPrevues: TacheBrouillon[], tenant: string): Promise<number | null> {
@@ -66,7 +93,7 @@ export function useFicheAction({ action, depart, moi, tenant, onChanged, onClose
   const [id, setId] = useState<number | null>(action?.id ?? null);
   const [champs, setChamps] = useState<ChampsAction>({
     emoji: action?.emoji ?? depart?.emoji ?? '', titre: action?.titre ?? depart?.titre ?? '',
-    date_action: action?.date_action ?? depart?.date_action ?? today(),
+    date_action: action?.date_action ?? depart?.date_action ?? today(), date_fin: action?.date_fin ?? '',
     referent: action?.referent ?? moi, statut: action?.statut ?? 'À faire', budget: action?.budget?.toString() ?? '',
   });
   const [tachesPrevues, setTachesPrevues] = useState<TacheBrouillon[]>(depart?.taches ?? []);
@@ -78,8 +105,11 @@ export function useFicheAction({ action, depart, moi, tenant, onChanged, onClose
 
   async function enregistrer() {
     if (!id || !derniersChamps.current.titre.trim()) return;
-    const { error } = await supabase.from('actions').update(valeursAEnregistrer(derniersChamps.current)).eq('id', id);
+    const valeurs = valeursAEnregistrer(derniersChamps.current);
+    const { error } = await supabase.from('actions').update(valeurs).eq('id', id);
     if (error) return toast(error.message, 'error');
+    const finGardee = await alignerLePlanningSurLaPeriode(id, valeurs.date_fin ?? valeurs.date_action);
+    if (finGardee) setChamps((avant) => ({ ...avant, date_fin: finGardee }));
     setEtat('enregistre');
     onChanged();
   }
@@ -95,15 +125,15 @@ export function useFicheAction({ action, depart, moi, tenant, onChanged, onClose
   function modifier<C extends keyof ChampsAction>(champ: C, valeur: ChampsAction[C]) {
     // La date d'une action pas encore créée emmène ses tâches avec elle.
     if (champ === 'date_action' && !id) setTachesPrevues((t) => decalerLesTaches(t, champs.date_action, valeur as string, today()));
-    setChamps((avant) => ({ ...avant, [champ]: valeur }));
+    setChamps((avant) => {
+      // Changer le premier jour garde la durée : le dernier jour glisse d'autant (comme le planning, côté base).
+      const glissement = champ === 'date_action' && avant.date_fin && valeur
+        ? { date_fin: decalerLaDate(avant.date_fin, ecartEnJours(avant.date_action, valeur as string)) } : {};
+      return { ...avant, [champ]: valeur, ...glissement };
+    });
     if (id) setEtat('a_enregistrer');
   }
 
-  function appliquerModele(modele: ModeleAction) {
-    const brouillon = brouillonDepuisModele(modele, champs.date_action, today(), champs.titre);
-    setChamps((avant) => ({ ...avant, emoji: avant.emoji || brouillon.emoji, titre: brouillon.titre }));
-    setTachesPrevues(brouillon.taches);
-  }
 
   async function creer() {
     setEnCours(true);
@@ -136,7 +166,7 @@ export function useFicheAction({ action, depart, moi, tenant, onChanged, onClose
   }
 
   return {
-    id, champs, modifier, tachesPrevues, setTachesPrevues, appliquerModele, creer, supprimer,
+    id, champs, modifier, tachesPrevues, creer, supprimer,
     ...taches, fermer, enCours, etat,
   };
 }
