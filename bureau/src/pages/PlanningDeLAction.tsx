@@ -1,12 +1,12 @@
 import { useState } from 'react';
 
-import { DUREES_DE_TRANCHE, libelleDeTranche, minutesDe, resumeDesTrous, tranchesDeLaJournee, trousDuPlanning, type Horaires, type Pole } from '../creneaux';
+import { DUREES_DE_TRANCHE, libelleDeTranche, minutesDe, type Horaires } from '../creneaux';
 import { Icon } from '../Icon';
+import { estAbsentCeJour, resumeDeTousLesJours, type PoleBrut } from '../jours';
 import { estActionPassee, jourLocal, phraseDuPointage, resumeDuPointage } from '../pointage';
-import { usePlanning, type PlanningEtat } from './usePlanning';
+import { usePlanning, type PlanningComplet } from './usePlanning';
+import type { PlanningEtat } from './vue-du-jour';
 import './planning.css';
-
-const HORAIRES_PROPOSES: Horaires = { debut: '10:00', fin: '18:00', dureeMinutes: 120 };
 
 /** L'adresse de la page Planning d'une action. */
 export const adresseDuPlanning = (actionId: number) => `#planning?action=${actionId}`;
@@ -18,25 +18,25 @@ export const adresseDuPlanning = (actionId: number) => `#planning?action=${actio
 export function PlanningDeLAction({ actionId }: { actionId: number }) {
   const planning = usePlanning(actionId);
   if (!planning.estCharge) return null;
-  const tranches = planning.horaires ? tranchesDeLaJournee(planning.horaires) : [];
-  const estPret = tranches.length > 0 && planning.poles.length > 0;
-  const { manque } = resumeDesTrous(trousDuPlanning(planning.poles, tranches, planning.inscrits));
-  const estPassee = !!planning.action && estActionPassee(planning.action.date, jourLocal());
+  const aDesJours = planning.jours.length > 0;
+  const estPret = aDesJours && planning.poles.length > 0;
+  const { manque } = resumeDeTousLesJours(planning.poles, planning.jours, planning.inscrits);
+  const estPassee = !!planning.action && estActionPassee(planning.action.dateFin ?? planning.action.date, jourLocal());
   const etat = etatDuPlanning(planning, estPret, estPassee, manque);
   return (
     <section className="drawer-section">
-      <div className="section-head"><h3>Planning des présences</h3>{planning.horaires && <StatutDuPlanning ouvert={planning.ouvert} />}</div>
+      <div className="section-head"><h3>Planning des présences</h3>{aDesJours && <StatutDuPlanning ouvert={planning.ouvert} />}</div>
       <a className={'carte-planning' + (estPret && manque && !estPassee ? ' manque' : '')} href={adresseDuPlanning(actionId)}>
         <span className="carte-planning-etat">{etat}</span>
-        <span className="carte-planning-lien">{planning.horaires ? 'Ouvrir le planning' : 'Préparer un planning'} <Icon name="right" size={15} /></span>
+        <span className="carte-planning-lien">{aDesJours ? 'Ouvrir le planning' : 'Préparer un planning'} <Icon name="right" size={15} /></span>
       </a>
     </section>
   );
 }
 
 /** La phrase de la carte : où en est le planning, ou le pointage une fois la journée passée. */
-function etatDuPlanning(planning: PlanningEtat, estPret: boolean, estPassee: boolean, manque: number): string {
-  if (!planning.horaires) return 'Pas encore de planning';
+function etatDuPlanning(planning: PlanningComplet, estPret: boolean, estPassee: boolean, manque: number): string {
+  if (!planning.jours.length) return 'Pas encore de planning';
   if (!estPret) return 'Planning à terminer : ajoutez les pôles';
   if (estPassee) return `Journée passée · ${phraseDuPointage(resumeDuPointage(planning.inscrits))}`;
   return manque ? `Il manque ${manque} personne${manque > 1 ? 's' : ''}` : 'Tout est rempli';
@@ -56,16 +56,6 @@ export function resumeDesHoraires(h: Horaires) {
   const heure = (hhmm: string) => libelleDeTranche(hhmm, 0).split(' – ')[0];
   const duree = h.dureeMinutes < 60 ? `${h.dureeMinutes} min` : `${Math.floor(h.dureeMinutes / 60)} h${h.dureeMinutes % 60 ? ' 30' : ''}`;
   return `de ${heure(h.debut)} à ${heure(h.fin)} · créneaux de ${duree}`;
-}
-
-/** Pas encore de planning : une phrase qui dit à quoi il sert, et des horaires proposés. */
-export function DemarrerLePlanning({ onDemarrer }: { onDemarrer: (h: Horaires) => void }) {
-  return (
-    <div className="planning-vide">
-      <p className="muted small">Besoin de bras le jour J ? Découpez la journée en créneaux, ajoutez les pôles (stand, buvette…), puis ouvrez le planning aux membres pour qu’ils s’inscrivent depuis l’app.</p>
-      <button className="primary" onClick={() => onDemarrer(HORAIRES_PROPOSES)}><Icon name="plus" size={15} /> Préparer un planning</button>
-    </div>
-  );
 }
 
 export function ReglagesDuPlanning({ planning, horaires }: { planning: PlanningEtat; horaires: Horaires }) {
@@ -89,7 +79,8 @@ export function ReglagesDuPlanning({ planning, horaires }: { planning: PlanningE
   );
 }
 
-export function ListeDesPoles({ planning }: { planning: PlanningEtat }) {
+/** Les pôles, communs à tous les jours ; sur plusieurs jours, chacun peut être absent du jour affiché. */
+export function ListeDesPoles({ planning, jour }: { planning: PlanningComplet; jour: string }) {
   const [nom, setNom] = useState('');
   const [personnes, setPersonnes] = useState(1);
   function ajouter() {
@@ -102,7 +93,7 @@ export function ListeDesPoles({ planning }: { planning: PlanningEtat }) {
     <div className="planning-poles">
       <h4 className="small muted">Pôles</h4>
       <ul className="task-list editable">
-        {planning.poles.map((p) => <LigneDePole key={p.id} pole={p} planning={planning} />)}
+        {planning.poles.map((p) => <LigneDePole key={p.id} pole={p} planning={planning} jour={planning.estSurPlusieursJours ? jour : null} />)}
         {!planning.poles.length && <li className="muted small empty-line">Aucun pôle : ajoutez-en un (stand, gaufres, café…).</li>}
       </ul>
       <div className="quick-add">
@@ -115,7 +106,7 @@ export function ListeDesPoles({ planning }: { planning: PlanningEtat }) {
   );
 }
 
-function LigneDePole({ pole, planning }: { pole: Pole; planning: PlanningEtat }) {
+function LigneDePole({ pole, planning, jour }: { pole: PoleBrut; planning: PlanningComplet; jour: string | null }) {
   const [nom, setNom] = useState(pole.nom);
   const inscrits = planning.inscrits.filter((i) => i.pole_id === pole.id).length;
   function supprimer() {
@@ -129,6 +120,12 @@ function LigneDePole({ pole, planning }: { pole: Pole; planning: PlanningEtat })
         <input type="number" min="0" max="50" defaultValue={pole.personnes} onBlur={(e) => Number(e.target.value) !== pole.personnes && planning.modifierPole(pole, { personnes: Number(e.target.value) })} aria-label={`Personnes en même temps pour ${pole.nom}`} />
         pers. en même temps
       </label>
+      {jour && (
+        <label className="small muted planning-ce-jour">
+          <input type="checkbox" checked={!estAbsentCeJour(pole, jour)} onChange={(e) => planning.basculerPoleCeJour(pole, jour, e.target.checked)} />
+          Ce jour-là
+        </label>
+      )}
       <button className="icon-btn" aria-label={`Supprimer le pôle ${pole.nom}`} onClick={supprimer}><Icon name="trash" size={15} /></button>
     </li>
   );

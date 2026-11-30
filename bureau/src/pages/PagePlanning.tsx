@@ -5,16 +5,20 @@ import { creneauxDuPlanning, messageDeRelance, resumeDesTrous, tranchesDeLaJourn
 import { Drawer } from '../Drawer';
 import { Icon } from '../Icon';
 import { actuDeRemerciement, adresseDeLActuPreremplie } from '../actu-merci';
+import { jourAOuvrir, messageDeRelanceDesJours, nomDuJour, periodeDeLAction, resumeDeTousLesJours } from '../jours';
 import { hashParam } from '../lib';
 import { estActionPassee, jourLocal, peutPointer, phraseDuPointage, resumeDuPointage } from '../pointage';
 import { BilletsDuBureau } from './BilletDuBureau';
+import { CreationDuPlanning } from './CreationDuPlanning';
 import { FeuilleDeRoute } from './FeuilleDeRoute';
-import { dateLongue, DemarrerLePlanning, ListeDesPoles, ReglagesDuPlanning, resumeDesHoraires, StatutDuPlanning } from './PlanningDeLAction';
+import { JoursDuPlanning } from './JoursDuPlanning';
+import { dateLongue, ListeDesPoles, ReglagesDuPlanning, resumeDesHoraires, StatutDuPlanning } from './PlanningDeLAction';
 import { PlusieursCreneaux } from './PlusieursCreneaux';
 import { PointageDuBureau } from './PointageDuBureau';
 import { DerniereRelance, FenetreDeRelance } from './RelanceDuPlanning';
-import { usePlanning, type PlanningEtat } from './usePlanning';
+import { usePlanning, type PlanningComplet } from './usePlanning';
 import { useRelance, type RelanceEtat } from './useRelance';
+import { vueDuJour, type PlanningEtat } from './vue-du-jour';
 import { GrilleDuPlanning, ListeDesTrous } from './VuesDuPlanning';
 import './planning.css';
 
@@ -38,7 +42,7 @@ function useEstEtroit() {
  * relues quand l'adresse change sans quitter la page (autre planning, aller-retour vers la feuille).
  */
 function useAdresseDuPlanning() {
-  const lire = () => ({ actionId: Number(hashParam('action')), estFeuille: hashParam('feuille') === '1' });
+  const lire = () => ({ actionId: Number(hashParam('action')), estFeuille: hashParam('feuille') === '1', jour: hashParam('jour') ?? '' });
   const [adresse, setAdresse] = useState(lire);
   useEffect(() => {
     const surChangement = () => setAdresse(lire());
@@ -54,36 +58,62 @@ function useAdresseDuPlanning() {
  * grille ou seulement ce qui manque. Les horaires et les pôles se règlent dans un tiroir.
  */
 export function PagePlanning({ profile }: PageProps) {
-  const { actionId, estFeuille } = useAdresseDuPlanning();
+  const { actionId, estFeuille, jour } = useAdresseDuPlanning();
   if (!actionId) return <div className="card muted">Choisissez une action dans le Pilotage pour voir son planning.</div>;
-  return <PlanningDUneAction key={actionId} actionId={actionId} moi={profile.id} estFeuille={estFeuille} />;
+  return <PlanningDUneAction key={actionId} actionId={actionId} moi={profile.id} estFeuille={estFeuille} jourDeLAdresse={jour} />;
 }
 
-function PlanningDUneAction({ actionId, moi, estFeuille }: { actionId: number; moi: string; estFeuille: boolean }) {
+type PropsDuPlanning = { actionId: number; moi: string; estFeuille: boolean; jourDeLAdresse: string };
+
+/** Le planning d'une action : sans jour, la création guidée ; sinon le jour choisi dans les pastilles. */
+function PlanningDUneAction({ actionId, moi, estFeuille, jourDeLAdresse }: PropsDuPlanning) {
   const planning = usePlanning(actionId);
+  const [jourChoisi, setJourChoisi] = useState(jourDeLAdresse);
+  const relance = useRelance(actionId);
+  if (!planning.estCharge) return <div className="card"><div className="skeleton" /></div>;
+  const jour = planning.jours.find((j) => j.jour === jourChoisi) ?? jourAOuvrir(planning.jours, jourLocal());
+  if (!jour) {
+    return (
+      <div className="page-planning">
+        <EnteteDeLaPage planning={planning} actionId={actionId} relance={relance} />
+        <CreationDuPlanning planning={planning} />
+      </div>
+    );
+  }
+  const vue = vueDuJour(planning, jour);
+  if (estFeuille) return <FeuilleDeRoute planning={vue} actionId={actionId} />;
+  const estPassee = !!planning.action && estActionPassee(planning.action.dateFin ?? planning.action.date, jourLocal());
+  return (
+    <div className="page-planning">
+      <EnteteDeLaPage planning={planning} actionId={actionId} relance={relance} />
+      {planning.estSurPlusieursJours || !estPassee
+        ? <JoursDuPlanning planning={planning} jourChoisi={jour} onChoisir={setJourChoisi} estPassee={estPassee} />
+        : null}
+      <JourneeDuPlanning planning={planning} vue={vue} moi={moi} actionId={actionId} />
+    </div>
+  );
+}
+
+/** Une journée du planning : pointage, ses propres créneaux, puis tout en grille ou ce qui manque. */
+function JourneeDuPlanning({ planning, vue, moi, actionId }: { planning: PlanningComplet; vue: PlanningEtat; moi: string; actionId: number }) {
   const estEtroit = useEstEtroit();
   const [filtre, setFiltre] = useState<Filtre | null>(null);
   const [reglagesOuverts, setReglagesOuverts] = useState(false);
-  const relance = useRelance(actionId);
-  if (!planning.estCharge) return <div className="card"><div className="skeleton" /></div>;
-  if (estFeuille) return <FeuilleDeRoute planning={planning} actionId={actionId} />;
-  const tranches = planning.horaires ? tranchesDeLaJournee(planning.horaires) : [];
+  const tranches = tranchesDeLaJournee(vue.horaires);
   const estPret = tranches.length > 0 && planning.poles.length > 0;
-  const trous = trousDuPlanning(planning.poles, tranches, planning.inscrits, moi);
+  const trous = trousDuPlanning(vue.poles, tranches, vue.inscrits, moi);
   const filtreActif = filtre ?? (estEtroit ? 'manque' : 'tout');
   const aujourdhui = jourLocal();
-  const estPassee = !!planning.action && estActionPassee(planning.action.date, aujourdhui);
-  const pointageVisible = !!planning.action && peutPointer(planning.action.date, aujourdhui);
+  const estPasse = estActionPassee(vue.jour, aujourdhui);
+  const pointageVisible = peutPointer(vue.jour, aujourdhui);
   return (
-    <div className="page-planning">
-      <EnteteDeLaPage planning={planning} actionId={actionId} trous={trous} estPret={estPret} relance={relance} estPassee={estPassee} />
-      {!planning.horaires && <DemarrerLePlanning onDemarrer={planning.enregistrerHoraires} />}
-      {planning.horaires && !estPret && <div className="card planning-a-finir">Il reste à ajouter les pôles (stand, buvette…).<ReglagesEnLigne planning={planning} /></div>}
-      {estPret && planning.horaires && (
+    <>
+      {!estPret && <div className="card planning-a-finir">Il reste à ajouter les pôles (stand, buvette…).<ReglagesEnLigne planning={planning} vue={vue} /></div>}
+      {estPret && (
         <>
-          {pointageVisible && <PointageDuBureau planning={planning} dureeMinutes={planning.horaires.dureeMinutes} />}
-          {!estPassee && <div className="planning-bandeau">
-            <BilletsDuBureau planning={planning} moi={moi} dureeMinutes={planning.horaires.dureeMinutes} />
+          {pointageVisible && <PointageDuBureau planning={vue} dureeMinutes={vue.horaires.dureeMinutes} />}
+          {!estPasse && <div className="planning-bandeau">
+            <BilletsDuBureau planning={vue} moi={moi} dureeMinutes={vue.horaires.dureeMinutes} />
             <div className="seg planning-filtres" role="group" aria-label="Que montrer">
               <button className={filtreActif === 'tout' ? 'on' : ''} aria-pressed={filtreActif === 'tout'} onClick={() => setFiltre('tout')}>Tout le planning</button>
               <button className={filtreActif === 'manque' ? 'on' : ''} aria-pressed={filtreActif === 'manque'} onClick={() => setFiltre('manque')}>
@@ -91,75 +121,93 @@ function PlanningDUneAction({ actionId, moi, estFeuille }: { actionId: number; m
               </button>
             </div>
           </div>}
-          {(filtreActif === 'tout' || estPassee) && !estEtroit && <GrilleDuPlanning planning={planning} tranches={tranches} moi={moi} />}
+          {!vue.poles.length && <div className="card muted">Aucun pôle ce jour-là : tous sont marqués absents dans « Horaires et pôles ».</div>}
+          {(filtreActif === 'tout' || estPasse) && !estEtroit && vue.poles.length > 0 && <GrilleDuPlanning planning={vue} tranches={tranches} moi={moi} />}
           {/* Sur téléphone, « Tout » est une liste : la grille ne tient pas sur un petit écran. */}
-          {(filtreActif === 'manque' || estEtroit) && !(estPassee && !estEtroit) && (
-            <ListeDesTrous trous={filtreActif === 'manque' && !estPassee ? trous : creneauxDuPlanning(planning.poles, tranches, planning.inscrits, moi)} planning={planning} moi={moi} />
+          {(filtreActif === 'manque' || estEtroit) && !(estPasse && !estEtroit) && (
+            <ListeDesTrous trous={filtreActif === 'manque' && !estPasse ? trous : creneauxDuPlanning(vue.poles, tranches, vue.inscrits, moi)} planning={vue} moi={moi} />
           )}
-          <div className="planning-pied">
-            <span>{resumeDesHoraires(planning.horaires)} · {planning.poles.length} pôle{planning.poles.length > 1 ? 's' : ''}</span>
-            <button className="link" onClick={() => setReglagesOuverts(true)}>Horaires et pôles</button>
-            <a className="planning-imprimer" href={`#planning?action=${actionId}&feuille=1`}><Icon name="printer" size={15} /> Imprimer la feuille de route</a>
-          </div>
         </>
       )}
+      <div className="planning-pied">
+        <span>{dateLongue(vue.jour)} · {resumeDesHoraires(vue.horaires)} · {vue.poles.length} pôle{vue.poles.length > 1 ? 's' : ''}</span>
+        <button className="link" onClick={() => setReglagesOuverts(true)}>Horaires de ce jour et pôles</button>
+        <a className="planning-imprimer" href={`#planning?action=${actionId}&feuille=1&jour=${vue.jour}`}><Icon name="printer" size={15} /> Imprimer la feuille de route</a>
+      </div>
       {reglagesOuverts && (
-        <Drawer title="Horaires et pôles" onClose={() => setReglagesOuverts(false)}>
-          <ReglagesEnLigne planning={planning} />
+        <Drawer title={`Horaires et pôles · ${dateLongue(vue.jour)}`} onClose={() => setReglagesOuverts(false)}>
+          <ReglagesEnLigne planning={planning} vue={vue} />
         </Drawer>
       )}
-    </div>
+    </>
   );
 }
 
-function ReglagesEnLigne({ planning }: { planning: PlanningEtat }) {
-  if (!planning.horaires) return null;
+function ReglagesEnLigne({ planning, vue }: { planning: PlanningComplet; vue: PlanningEtat }) {
   return (
     <div className="planning-reglages">
-      <ReglagesDuPlanning key={`${planning.horaires.debut}-${planning.horaires.fin}-${planning.horaires.dureeMinutes}`} planning={planning} horaires={planning.horaires} />
-      <ListeDesPoles planning={planning} />
-      <PlusieursCreneaux planning={planning} horaires={planning.horaires} />
+      <ReglagesDuPlanning key={`${vue.jour}-${vue.horaires.debut}-${vue.horaires.fin}-${vue.horaires.dureeMinutes}`} planning={vue} horaires={vue.horaires} />
+      <ListeDesPoles planning={planning} jour={vue.jour} />
+      <PlusieursCreneaux planning={vue} horaires={vue.horaires} />
     </div>
   );
 }
 
-type PropsDEntete = { planning: PlanningEtat; actionId: number; trous: ReturnType<typeof trousDuPlanning>; estPret: boolean; relance: RelanceEtat; estPassee: boolean };
+type PropsDEntete = { planning: PlanningComplet; actionId: number; relance: RelanceEtat };
+
+/** Ce qui manque, sur toute l'action : par pôle pour un seul jour, par jour quand il y en a plusieurs. */
+function resumeDuPlanning(planning: PlanningComplet) {
+  const { manque, jourLePlusEnManque } = resumeDeTousLesJours(planning.poles, planning.jours, planning.inscrits);
+  const seul = !planning.estSurPlusieursJours && planning.jours[0] ? vueDuJour(planning, planning.jours[0]) : null;
+  const trousDuSeulJour = seul ? trousDuPlanning(seul.poles, tranchesDeLaJournee(seul.horaires), seul.inscrits) : [];
+  const ou = jourLePlusEnManque ? nomDuJour(jourLePlusEnManque) : seul && resumeDesTrous(trousDuSeulJour).poleLePlusEnManque;
+  const action = planning.action;
+  const periode = action ? (seul ? dateLongue(action.date) : periodeDeLAction(action.date, action.dateFin)) : '';
+  const message = !action ? '' : seul
+    ? messageDeRelance(action.titre, periode, trousDuSeulJour, seul.horaires.dureeMinutes)
+    : messageDeRelanceDesJours(action.titre, periode, { manque, jourLePlusEnManque });
+  return { manque, ou: ou ? (jourLePlusEnManque ? ou : `au pôle ${ou}`) : null, periode, message };
+}
 
 /** Le fil d'Ariane, le titre, la phrase qui résume ce qui manque et le bouton d'ouverture aux membres. */
-function EnteteDeLaPage({ planning, actionId, trous, estPret, relance, estPassee }: PropsDEntete) {
-  const { manque, poleLePlusEnManque } = resumeDesTrous(trous);
+function EnteteDeLaPage({ planning, actionId, relance }: PropsDEntete) {
   const [fenetreOuverte, setFenetreOuverte] = useState(false);
-  const titre = planning.action ? `${planning.action.emoji ? `${planning.action.emoji} ` : ''}${planning.action.titre}` : 'Action';
+  const action = planning.action;
+  const estPret = planning.jours.length > 0 && planning.poles.length > 0;
+  const estPassee = !!action && estActionPassee(action.dateFin ?? action.date, jourLocal());
+  const { manque, ou, periode, message } = resumeDuPlanning(planning);
+  const titre = action ? `${action.emoji ? `${action.emoji} ` : ''}${action.titre}` : 'Action';
   const inscrits = planning.inscrits.length;
+  const nbJours = planning.jours.length;
   return (
     <header className="planning-tete">
       <div>
         <p className="planning-fil"><a href="#pilotage">Pilotage</a> › <a href={`#pilotage?action=${actionId}`}>{titre}</a> › Planning</p>
-        <h1>Planning · {planning.action?.titre ?? 'Action'}</h1>
+        <h1>Planning · {action?.titre ?? 'Action'}</h1>
         {estPret && estPassee && (
-          <p className="planning-phrase">La journée est passée. {inscrits ? phraseDuPointage(resumeDuPointage(planning.inscrits)) : 'Personne ne s’était inscrit.'}</p>
+          <p className="planning-phrase">{nbJours > 1 ? 'Les journées sont passées.' : 'La journée est passée.'} {inscrits ? phraseDuPointage(resumeDuPointage(planning.inscrits)) : 'Personne ne s’était inscrit.'}</p>
         )}
         {estPret && !estPassee && (
           <p className="planning-phrase">
             {manque
-              ? <>Il manque <em>{manque} personne{manque > 1 ? 's' : ''}</em>{poleLePlusEnManque ? <>, surtout au pôle {poleLePlusEnManque}</> : null}.</>
+              ? <>Il manque <em>{manque} personne{manque > 1 ? 's' : ''}</em>{ou ? <>, surtout {ou}</> : null}.</>
               : <>Tout est rempli. Merci à tous !</>}
           </p>
         )}
-        {planning.action && planning.horaires && (
-          <p className="planning-sous">{dateLongue(planning.action.date)} · {resumeDesHoraires(planning.horaires)} · {inscrits} bénévole{inscrits > 1 ? 's' : ''}</p>
+        {action && nbJours > 0 && (
+          <p className="planning-sous">{periode}{nbJours > 1 ? ` · ${nbJours} jours` : ''} · {inscrits} bénévole{inscrits > 1 ? 's' : ''}</p>
         )}
         <DerniereRelance relance={relance.derniere} />
       </div>
-      {planning.horaires && estPassee && planning.action && inscrits > 0 && (
+      {nbJours > 0 && estPassee && action && inscrits > 0 && (
         <div className="planning-actions">
           {/* Le bureau relit l'actu préparée, puis la publie lui-même depuis la page Actus. */}
-          <button className="primary" onClick={() => { location.hash = adresseDeLActuPreremplie(actuDeRemerciement(planning.action!.titre, dateLongue(planning.action!.date), planning.inscrits)); }}>
+          <button className="primary" onClick={() => { location.hash = adresseDeLActuPreremplie(actuDeRemerciement(action.titre, periode, planning.inscrits)); }}>
             Remercier dans une actu
           </button>
         </div>
       )}
-      {planning.horaires && !estPassee && (
+      {nbJours > 0 && !estPassee && (
         <div className="planning-actions">
           <StatutDuPlanning ouvert={planning.ouvert} />
           {planning.ouvert
@@ -169,9 +217,8 @@ function EnteteDeLaPage({ planning, actionId, trous, estPret, relance, estPassee
           {estPret && manque > 0 && <button className="primary" onClick={() => setFenetreOuverte(true)}>Prévenir les membres</button>}
         </div>
       )}
-      {fenetreOuverte && planning.action && planning.horaires && (
-        <FenetreDeRelance relance={relance} estOuvert={planning.ouvert}
-          messagePropose={messageDeRelance(planning.action.titre, dateLongue(planning.action.date), trous, planning.horaires.dureeMinutes)}
+      {fenetreOuverte && action && (
+        <FenetreDeRelance relance={relance} estOuvert={planning.ouvert} messagePropose={message}
           onFermer={() => setFenetreOuverte(false)}
           onEnvoyee={() => { setFenetreOuverte(false); planning.recharger(); }} />
       )}

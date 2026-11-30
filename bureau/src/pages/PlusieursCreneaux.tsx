@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { libelleDeTranche, minutesDe, tranchesDeLaJournee, type Horaires } from '../creneaux';
-import type { PlanningEtat } from './usePlanning';
+import type { PlanningEtat } from './vue-du-jour';
 
 const TOUS = 'tous';
 

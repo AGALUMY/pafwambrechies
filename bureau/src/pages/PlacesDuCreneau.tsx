@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { avecMentionDeReprise, besoinDuCreneau, estDejaPrisALHeure, libelleDeTranche, type Pole } from '../creneaux';
+import { chercherDesAdherents } from '../recherche-adherents';
 import { Avatar, Icon } from '../Icon';
-import type { Inscrit, PlanningEtat } from './usePlanning';
+import type { Inscrit } from './usePlanning';
+import { useAdherentsInscrits } from './useAdherentsInscrits';
+import type { PlanningEtat } from './vue-du-jour';
 
 export type Creneau = { pole: Pole; heure: string; planning: PlanningEtat; moi: string };
 
@@ -21,7 +24,7 @@ export function CaseDuCreneau({ pole, heure, planning, moi }: Creneau) {
         {inscrits.map((inscrit) => <Personne key={inscrit.id} inscrit={inscrit} estMoi={inscrit.membre === moi} planning={planning} />)}
         {Array.from({ length: libres }, (_, rang) => (
           <button key={rang} className={'siege' + (estOuvert && rang === 0 ? ' actif' : '')} aria-haspopup="dialog"
-            aria-label={`Place libre, ${pole.nom}, ${libelleDeTranche(heure, planning.horaires?.dureeMinutes ?? 60)}`}
+            aria-label={`Place libre, ${pole.nom}, ${libelleDeTranche(heure, planning.horaires.dureeMinutes)}`}
             onClick={() => setEstOuvert(true)}>+ Place libre</button>
         ))}
       </div>
@@ -53,7 +56,6 @@ function Personne({ inscrit, estMoi, planning }: { inscrit: Inscrit; estMoi: boo
  * de places. Échap ou un clic à côté le ferment, sans fermer le reste de la page.
  */
 export function ChoixDUnePlace({ pole, heure, planning, moi, onFermer }: Creneau & { onFermer: () => void }) {
-  const [nom, setNom] = useState('');
   const panneau = useRef<HTMLDivElement>(null);
   const besoin = besoinDuCreneau(pole, heure);
   const dejaPris = estDejaPrisALHeure(planning.inscrits, moi, heure);
@@ -62,25 +64,15 @@ export function ChoixDUnePlace({ pole, heure, planning, moi, onFermer }: Creneau
     document.addEventListener('mousedown', siDehors);
     return () => document.removeEventListener('mousedown', siDehors);
   }, [onFermer]);
-  function ajouter() {
-    if (!nom.trim()) return;
-    planning.ajouterUnNom(pole, heure, nom);
-    onFermer();
-  }
+  const libelle = libelleDeTranche(heure, planning.horaires.dureeMinutes);
   return (
-    <div ref={panneau} className="choix-place" role="dialog" aria-label={`${pole.nom}, ${libelleDeTranche(heure, planning.horaires?.dureeMinutes ?? 60)}`}
+    <div ref={panneau} className="choix-place" role="dialog" aria-label={`${pole.nom}, ${libelle}`}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onFermer(); } }}>
-      <div className="choix-titre">{pole.nom} <span>· {libelleDeTranche(heure, planning.horaires?.dureeMinutes ?? 60)}</span></div>
+      <div className="choix-titre">{pole.nom} <span>· {libelle}</span></div>
       {dejaPris
         ? <p className="small muted">Vous tenez déjà un poste à cette heure-là.</p>
         : <button className="primary choix-venir" autoFocus onClick={() => { planning.jeViens(pole, heure, moi); onFermer(); }}>Je viens</button>}
-      <label className="choix-ajout">
-        <span className="small muted">Ajouter quelqu’un sans l’app</span>
-        <span className="choix-ligne">
-          <input value={nom} placeholder="Prénom Nom" autoFocus={dejaPris} onChange={(e) => setNom(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ajouter()} />
-          <button disabled={!nom.trim()} onClick={ajouter}>Ajouter</button>
-        </span>
-      </label>
+      <AjoutDeQuelquUn pole={pole} heure={heure} planning={planning} estPremierChamp={dejaPris} onAjoute={onFermer} />
       <div className="choix-ligne choix-places">
         <span className="small muted">Places sur ce créneau</span>
         <span className="choix-compteur">
@@ -89,6 +81,32 @@ export function ChoixDUnePlace({ pole, heure, planning, moi, onFermer }: Creneau
           <button className="icon-btn" disabled={besoin >= 50} onClick={() => planning.changerBesoin(pole, heure, besoin + 1)} aria-label="Une place de plus">+</button>
         </span>
       </div>
+    </div>
+  );
+}
+
+type PropsDAjout = { pole: Pole; heure: string; planning: PlanningEtat; estPremierChamp: boolean; onAjoute: () => void };
+
+/** « Ajouter quelqu'un » : un adhérent de l'app trouvé par son nom, ou un nom écrit à la main pour quelqu'un sans compte. */
+function AjoutDeQuelquUn({ pole, heure, planning, estPremierChamp, onAjoute }: PropsDAjout) {
+  const [saisie, setSaisie] = useState('');
+  const adherents = useAdherentsInscrits();
+  const dejaLa = new Set(planning.inscrits.filter((i) => i.debut === heure).map((i) => i.membre));
+  const trouves = chercherDesAdherents(adherents.filter((a) => !dejaLa.has(a.id)), saisie);
+  const ajouterUnNom = () => { if (saisie.trim()) { planning.ajouterUnNom(pole, heure, saisie); onAjoute(); } };
+  return (
+    <div className="choix-ajout">
+      <label className="small muted" htmlFor={`ajout-${pole.id}-${heure}`}>Ajouter quelqu’un</label>
+      <input id={`ajout-${pole.id}-${heure}`} value={saisie} placeholder="Nom d’un adhérent, ou Prénom Nom" autoFocus={estPremierChamp}
+        onChange={(e) => setSaisie(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !trouves.length && ajouterUnNom()} />
+      {trouves.length > 0 && (
+        <ul className="choix-trouves">
+          {trouves.map((adherent) => (
+            <li key={adherent.id}><button onClick={() => { planning.ajouterUnMembre(pole, heure, adherent.id); onAjoute(); }}>{adherent.nom}</button></li>
+          ))}
+        </ul>
+      )}
+      {saisie.trim().length > 1 && <button className="ghost small" onClick={ajouterUnNom}>Ajouter « {saisie.trim()} » sans compte</button>}
     </div>
   );
 }

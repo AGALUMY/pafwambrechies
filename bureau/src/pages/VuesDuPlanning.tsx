@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { besoinDuCreneau, estDejaPrisALHeure, libelleDeTranche, type Pole, type Trou } from '../creneaux';
 import { Icon } from '../Icon';
 import { CaseDuCreneau, ChoixDUnePlace } from './PlacesDuCreneau';
-import type { PlanningEtat } from './usePlanning';
+import type { PlanningEtat } from './vue-du-jour';
 
 type Props = { planning: PlanningEtat; tranches: string[]; moi: string };
 
@@ -29,7 +29,7 @@ function Jauge({ pole, tranches, planning }: { pole: Pole; tranches: string[]; p
 
 /** Tout le planning en grille : les heures en lignes, les pôles en colonnes, la colonne des heures reste visible. */
 export function GrilleDuPlanning({ planning, tranches, moi }: Props) {
-  const duree = planning.horaires?.dureeMinutes ?? 60;
+  const duree = planning.horaires.dureeMinutes;
   return (
     <div className="grille-planning" style={{ '--nb-poles': planning.poles.length } as React.CSSProperties}>
       <table>
@@ -76,7 +76,7 @@ function LigneDeTrou({ trou, planning, moi }: { trou: Trou; planning: PlanningEt
   return (
     <li className="trou">
       <div className="trou-quoi">
-        <b>{trou.pole.nom} · {libelleDeTranche(trou.heure, planning.horaires?.dureeMinutes ?? 60)}</b>
+        <b>{trou.pole.nom} · {libelleDeTranche(trou.heure, planning.horaires.dureeMinutes)}</b>
         <span>{trou.presents.length ? `Avec ${trou.presents.join(', ')}` : 'Personne pour l’instant'}</span>
       </div>
       {trou.manque
@@ -85,7 +85,7 @@ function LigneDeTrou({ trou, planning, moi }: { trou: Trou; planning: PlanningEt
       {trou.manque > 0 && (dejaPris
         ? <button onClick={() => setEstOuvert(true)}>Ajouter un nom</button>
         : <button onClick={() => planning.jeViens(trou.pole, trou.heure, moi)}>Je viens</button>)}
-      <button className="icon-btn trou-plus" aria-label={`Autres choix pour ${trou.pole.nom}, ${libelleDeTranche(trou.heure, planning.horaires?.dureeMinutes ?? 60)}`} onClick={() => setEstOuvert(true)}><Icon name="dots" size={16} /></button>
+      <button className="icon-btn trou-plus" aria-label={`Autres choix pour ${trou.pole.nom}, ${libelleDeTranche(trou.heure, planning.horaires.dureeMinutes)}`} onClick={() => setEstOuvert(true)}><Icon name="dots" size={16} /></button>
       {estOuvert && <ChoixDUnePlace pole={trou.pole} heure={trou.heure} planning={planning} moi={moi} onFermer={() => setEstOuvert(false)} />}
     </li>
   );
