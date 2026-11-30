@@ -6,6 +6,7 @@
 export type InscriptionANotifier = {
   id: number;
   tenant_id: string;
+  jour: string; // « AAAA-MM-JJ » : le jour du créneau (une action peut durer plusieurs jours)
   debut: string; // « HH:MM:SS »
   membre: string | null;
   annulee_le: string | null;
@@ -13,7 +14,8 @@ export type InscriptionANotifier = {
   rappel_veille_le: string | null;
   poles: {
     nom: string;
-    actions: { id: number; titre: string; date_action: string; referent: string | null; creneau_duree_minutes: number | null };
+    duree_minutes: number | null; // chaque pôle a la durée de ses créneaux (creneaux_poles_par_jour.sql)
+    actions: { id: number; titre: string; date_action: string; date_fin: string | null; referent: string | null; creneau_duree_minutes: number | null };
   };
 };
 
@@ -32,8 +34,18 @@ export function libelleDeTranche(debut: string, dureeMinutes: number): string {
   return `${ecrire(depart)} – ${ecrire(depart + dureeMinutes)}`;
 }
 
-export const creneauDe = (i: InscriptionANotifier) =>
-  `${i.poles.nom}, ${libelleDeTranche(i.debut, i.poles.actions.creneau_duree_minutes ?? 60)}`;
+/** « samedi 12 » : pour dire le jour d'un créneau quand l'action en compte plusieurs. */
+export const jourEnClair = (jour: string) =>
+  new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${jour}T12:00:00Z`));
+
+/**
+ * « Gaufres, 10 h – 12 h », ou « samedi 12, Gaufres, 10 h – 12 h » quand l'action dure plusieurs
+ * jours (sauf pour le rappel de la veille, qui dit déjà « Demain »).
+ */
+export function creneauDe(i: InscriptionANotifier, avecLeJour = true): string {
+  const tranche = `${i.poles.nom}, ${libelleDeTranche(i.debut, i.poles.duree_minutes ?? i.poles.actions.creneau_duree_minutes ?? 60)}`;
+  return avecLeJour && i.poles.actions.date_fin ? `${jourEnClair(i.jour)}, ${tranche}` : tranche;
+}
 
 /** Les désinscriptions à annoncer au référent ; personne à prévenir quand il n'y a pas de référent ou qu'il s'agit de lui. */
 export function desistementsAPrevenir(inscriptions: InscriptionANotifier[]): Desistement[] {
@@ -49,14 +61,14 @@ export function texteDuDesistement(prenom: string | null, titre: string, creneau
   return `${prenom ?? "Un membre"} ne peut plus venir à « ${titre} » (${creneau}). La place est de nouveau libre.`;
 }
 
-/** Un rappel par personne et par action, pour les inscriptions en cours d'une action qui a lieu demain. */
+/** Un rappel par personne et par action, pour ses créneaux de demain (chaque jour d'une action a sa veille). */
 export function rappelsDeLaVeille(inscriptions: InscriptionANotifier[], demain: string): RappelDeLaVeille[] {
   const parCle = new Map<string, RappelDeLaVeille>();
   for (const i of inscriptions) {
-    if (!i.membre || i.annulee_le || i.rappel_veille_le || i.poles.actions.date_action !== demain) continue;
+    if (!i.membre || i.annulee_le || i.rappel_veille_le || i.jour !== demain) continue;
     const cle = `${i.membre}|${i.poles.actions.id}`;
     const rappel = parCle.get(cle) ?? { tenantId: i.tenant_id, membre: i.membre, actionId: i.poles.actions.id, titre: i.poles.actions.titre, creneaux: [], ids: [] };
-    rappel.creneaux.push(creneauDe(i));
+    rappel.creneaux.push(creneauDe(i, false));
     rappel.ids.push(i.id);
     parCle.set(cle, rappel);
   }
