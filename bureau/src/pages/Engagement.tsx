@@ -3,8 +3,8 @@ import { useState } from 'react';
 import type { PageProps } from '../App';
 import { Kpi } from '../components/ui/Kpi';
 import {
-  calculerNote, chargerEngagement, classerEngagement, classerVersionDeLApp, compterParStatut, completerSemaines, ETATS_DE_L_APP, PERIODE_JOURS, STATUTS,
-  type Engagement as Donnees, type MembreEngagement, type Statut,
+  calculerNote, chargerEngagement, classerEngagement, classerVersionDeLApp, compterParStatut, completerSemaines, estDansLeFiltre, ETATS_DE_L_APP, PERIODE_JOURS, STATUTS,
+  type Engagement as Donnees, type FiltreEngagement, type MembreEngagement, type Statut,
 } from '../engagement';
 import { Avatar, Empty, Skeleton } from '../Icon';
 import { formatDay, fullName, useAsync } from '../lib';
@@ -16,7 +16,7 @@ const infoStatut = (cle: Statut) => STATUTS.find((s) => s.cle === cle)!;
 /** Qui ouvre l'app, lit, réagit et propose : pour savoir avec qui reprendre contact. */
 export function Engagement(_props: PageProps) {
   const engagement = useAsync(chargerEngagement, []);
-  const [filtre, setFiltre] = useState<Statut | 'tous'>('tous');
+  const [filtre, setFiltre] = useState<FiltreEngagement>('tous');
 
   if (engagement.loading && !engagement.data) return <div className="card"><Skeleton lines={6} /></div>;
   if (engagement.error) return <p className="note small">L’engagement n’est pas encore disponible (script <code>engagement.sql</code> à appliquer).</p>;
@@ -36,6 +36,10 @@ export function Engagement(_props: PageProps) {
           {STATUTS.map((s) => (
             <button key={s.cle} className={filtre === s.cle ? 'chip on' : 'chip'} onClick={() => setFiltre(s.cle)} title={s.aide}>{s.libelle} ({comptes[s.cle]})</button>
           ))}
+          <button className={filtre === 'sans_notifications' ? 'chip on' : 'chip'} onClick={() => setFiltre('sans_notifications')}
+            title="Aucun téléphone enregistré : notifications refusées, jamais acceptées, ou app désinstallée">
+            N’ont pas les notifications activées ({donnees.membres.filter((m) => !m.notifications).length})
+          </button>
         </div>
       </div>
       <div className="tab-pane" key={filtre}>
@@ -75,12 +79,12 @@ function GraphiqueSemaines({ semaines, total }: { semaines: { semaine: string; a
   );
 }
 
-function TableauMembres({ donnees, filtre }: { donnees: Donnees; filtre: Statut | 'tous' }) {
+function TableauMembres({ donnees, filtre }: { donnees: Donnees; filtre: FiltreEngagement }) {
   const [ouvert, setOuvert] = useState<MembreEngagement | null>(null);
   // De la meilleure note à la plus basse : les derniers sont ceux avec qui reprendre contact.
   const lignes = donnees.membres
     .map((membre) => ({ membre, statut: classerEngagement(membre), note: calculerNote(membre, donnees.actus_publiees).note }))
-    .filter((ligne) => filtre === 'tous' || ligne.statut === filtre)
+    .filter((ligne) => estDansLeFiltre(ligne.membre, ligne.statut, filtre))
     .sort((a, b) => b.note - a.note || fullName(a.membre).localeCompare(fullName(b.membre), 'fr'));
   if (!lignes.length) return <Empty icon="users" title="Personne dans cette catégorie" />;
   return (
