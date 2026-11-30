@@ -51,7 +51,8 @@ export default function CreneauxDeLActionScreen() {
 function ChoixDuCreneau({ planning }: { planning: PlanningOuvert }) {
   const { colors } = useTheme();
   const espaceSousOnglets = useEspaceSousOnglets();
-  const [choix, setChoix] = useState<Choix | null>(null);
+  // Plusieurs créneaux d'un coup : on les touche un par un, puis « Je prends ces 3 créneaux ».
+  const [choix, setChoix] = useState<Choix[]>([]);
   const [nouvelle, setNouvelle] = useState<number | null>(null);
   const jours = joursDuPlanning(planning);
   const [jour, setJour] = useState(() => jourAOuvrir(jours, todayISO()));
@@ -59,20 +60,25 @@ function ChoixDuCreneau({ planning }: { planning: PlanningOuvert }) {
   const gestes = useGestesDuBillet(planning, (billet) => liberer.mutate(billet.inscription));
   const erreur = prendre.error ?? liberer.error ?? gestes.erreur;
 
-  // Un nouveau choix efface le message du précédent (« déjà inscrit à cette heure-là »).
-  function choisir(c: Choix) {
+  const estChoisi = (pole: number, heure: string) => choix.some((c) => c.pole === pole && c.heure === heure);
+  // Toucher un créneau l'ajoute au choix, le retoucher l'enlève ; le message d'avant s'efface.
+  function basculer(c: Choix) {
     prendre.reset();
     liberer.reset();
-    setChoix(c);
+    setChoix((avant) => (estChoisi(c.pole, c.heure) ? avant.filter((x) => !(x.pole === c.pole && x.heure === c.heure)) : [...avant, c]));
   }
-  function prendreLeCreneau(c: Choix) {
-    prendre.mutate({ pole: c.pole, heure: c.heure }, {
-      onSuccess: (inscription) => {
-        if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        setNouvelle(inscription);
-        setChoix(null);
-      },
-    });
+  /** Prend les créneaux un par un : ceux qui passent sont gardés, un refus (complet, déjà pris) s'affiche. */
+  async function prendreLesCreneaux(lesChoix: Choix[]) {
+    const restants: Choix[] = [];
+    for (const c of lesChoix) {
+      try {
+        setNouvelle(await prendre.mutateAsync({ pole: c.pole, heure: c.heure }));
+      } catch {
+        restants.push(c);
+      }
+    }
+    if (restants.length < lesChoix.length && Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setChoix(restants);
   }
   function reprendreLaPlace(inscription: number) {
     gestes.reprendre.mutate(inscription, {
@@ -84,7 +90,7 @@ function ChoixDuCreneau({ planning }: { planning: PlanningOuvert }) {
   return (
     <View style={[styles.ecran, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={styles.contenu}>
-        <JoursDuPlanningMembre planning={planning} jours={jours} jourChoisi={jour} onChoisir={(j) => { setJour(j); setChoix(null); }} />
+        <JoursDuPlanningMembre planning={planning} jours={jours} jourChoisi={jour} onChoisir={setJour} />
         <Text variant="subhead" tone="secondary">{formatDayLong(jour)}</Text>
         {billets.map((billet) => (
           <BilletDeCreneau key={billet.inscription} nomDuPole={billet.nomDuPole} heure={billet.heure} dureeMinutes={billet.dureeMinutes}
@@ -106,8 +112,8 @@ function ChoixDuCreneau({ planning }: { planning: PlanningOuvert }) {
               <View style={styles.pastilles}>
                 {cases.map((c) => (
                   <PastilleDeCreneau key={c.heure} creneau={c} dureeMinutes={horaires.dureeMinutes}
-                    estChoisi={choix?.pole === pole.id && choix.heure === c.heure}
-                    onChoisir={() => choisir({ pole: pole.id, nomDuPole: pole.nom, heure: c.heure, dureeMinutes: horaires.dureeMinutes })} />
+                    estChoisi={estChoisi(pole.id, c.heure)}
+                    onChoisir={() => basculer({ pole: pole.id, nomDuPole: pole.nom, heure: c.heure, dureeMinutes: horaires.dureeMinutes })} />
                 ))}
               </View>
             </View>
@@ -116,21 +122,24 @@ function ChoixDuCreneau({ planning }: { planning: PlanningOuvert }) {
       </ScrollView>
       <View style={[styles.pied, { backgroundColor: colors.card, borderTopColor: colors.separator, paddingBottom: espaceSousOnglets }]}>
         {erreur && <Text tone="danger" accessibilityLiveRegion="polite">{messageDuPlanning(erreur)}</Text>}
-        <ActionDuChoix choix={choix} enCours={prendre.isPending} onPrendre={prendreLeCreneau} />
+        <ActionDuChoix choix={choix} enCours={prendre.isPending} onPrendre={() => prendreLesCreneaux(choix)} />
       </View>
     </View>
   );
 }
 
-type PropsDAction = { choix: Choix | null; enCours: boolean; onPrendre: (c: Choix) => void };
+type PropsDAction = { choix: Choix[]; enCours: boolean; onPrendre: () => void };
 
-/** Le bouton du bas suit le créneau touché ; ses propres créneaux se libèrent depuis leur billet. */
+/** Le bouton du bas suit les créneaux touchés ; ses propres créneaux se libèrent depuis leur billet. */
 function ActionDuChoix({ choix, enCours, onPrendre }: PropsDAction) {
-  if (!choix) return <Text tone="secondary" style={styles.aide}>Touchez un créneau libre pour vous inscrire.</Text>;
+  if (!choix.length) return <Text tone="secondary" style={styles.aide}>Touchez un ou plusieurs créneaux libres pour vous inscrire.</Text>;
+  const resume = choix.length === 1
+    ? `${choix[0].nomDuPole}, ${libelleDeTranche(choix[0].heure, choix[0].dureeMinutes)}`
+    : `${choix.length} créneaux choisis · touchez-en un pour le retirer`;
   return (
     <>
-      <Text variant="subhead" style={styles.aide}>{choix.nomDuPole}, {libelleDeTranche(choix.heure, choix.dureeMinutes)}</Text>
-      <Button title="Je prends ce créneau" loading={enCours} onPress={() => onPrendre(choix)} />
+      <Text variant="subhead" style={styles.aide}>{resume}</Text>
+      <Button title={choix.length === 1 ? 'Je prends ce créneau' : `Je prends ces ${choix.length} créneaux`} loading={enCours} onPress={onPrendre} />
     </>
   );
 }

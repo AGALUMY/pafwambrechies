@@ -28,7 +28,7 @@ export function PastilleDeCreneau({ creneau, dureeMinutes, estChoisi, onChoisir 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${horaire}, ${etat}`}
+      accessibilityLabel={`${horaire}, ${etat}${creneau.presents.length ? `, avec ${creneau.presents.join(', ')}` : ''}`}
       accessibilityState={{ selected: estChoisi, disabled: estComplet }}
       disabled={estComplet}
       onPress={onChoisir}
@@ -39,6 +39,9 @@ export function PastilleDeCreneau({ creneau, dureeMinutes, estChoisi, onChoisir 
       ]}>
       <Text variant="subhead" style={[styles.heure, { color: teinte.color }]}>{horaire}</Text>
       <Text variant="caption" style={[styles.etat, { color: teinte.color }]}>{etat}</Text>
+      {creneau.presents.length > 0 && (
+        <Text variant="caption" style={[styles.avec, { color: teinte.color }]} numberOfLines={1}>avec {creneau.presents.join(', ')}</Text>
+      )}
     </Pressable>
   );
 }
@@ -47,4 +50,5 @@ const styles = StyleSheet.create({
   pastille: { minWidth: 124, minHeight: 56, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 8, justifyContent: 'center', borderWidth: 2.5, borderColor: 'transparent' },
   heure: { fontWeight: '700', fontVariant: ['tabular-nums'] },
   etat: { fontWeight: '600' },
+  avec: { maxWidth: 160, opacity: 0.85 },
 });
