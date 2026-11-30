@@ -662,3 +662,7 @@ input.tache-prevue { padding: 6px 10px; font-size: 13.5px; }
 .formulaire-retour .nom-capture { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .choix-association { display: grid; gap: 4px; padding: 0 6px; }
 .choix-association select { min-height: 44px; }
+/* Une tâche que chacun doit faire : qui l'a faite, et pour qui la créer. */
+.compte-a-plusieurs { min-width: 34px; padding-top: 2px; font-size: 12.5px; font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.personnes-de-tache, .pour-qui { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.personnes-de-tache .chip, .pour-qui .chip { min-height: 36px; display: inline-flex; align-items: center; gap: 4px; }

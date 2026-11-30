@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { decalerLaDate, ecartEnJours, joursAAligner } from '../jours';
+import { lignesDeLaNouvelleTache } from '../taches-groupees';
 import { supabase, today, toast, type Action, type Tache } from '../lib';
 import {
   decalerLesTaches, type BrouillonAction, type Priorite, type TacheBrouillon,
@@ -16,7 +17,8 @@ const DELAI_ENREGISTREMENT_MS = 700;
 
 /** date_fin vide : l'action tient en un jour. */
 export type ChampsAction = { emoji: string; titre: string; date_action: string; date_fin: string; referent: string; statut: Action['statut']; budget: string };
-export type NouvelleTache = { libelle: string; responsable: string; echeance: string; priorite: Priorite };
+/** responsables : une ou plusieurs personnes (une tâche que chacun doit faire), ou aucune. */
+export type NouvelleTache = { libelle: string; responsables: string[]; echeance: string; priorite: Priorite };
 
 const valeursAEnregistrer = (f: ChampsAction) => ({
   emoji: f.emoji.trim() || null, titre: f.titre.trim(), date_action: f.date_action,
@@ -85,11 +87,16 @@ function useTachesDeLAction(id: number | null, tenant: string, onChanged: () => 
     onChanged();
   }
   return {
-    ajouterTache: (t: NouvelleTache) => surLesTaches(supabase.from('taches').insert({
-      action_id: id, tenant_id: tenant, libelle: t.libelle.trim(), responsable: t.responsable || null, echeance: t.echeance || null, priorite: t.priorite,
-    })),
+    ajouterTache: (t: NouvelleTache) => surLesTaches(supabase.from('taches').insert(lignesDeLaNouvelleTache(
+      { action_id: id, tenant_id: tenant, libelle: t.libelle.trim(), echeance: t.echeance || null, priorite: t.priorite },
+      t.responsables, crypto.randomUUID()))),
     modifierTache: (t: Tache, changement: Partial<Tache>) => surLesTaches(supabase.from('taches').update(changement).eq('id', t.id)),
+    /** Une tâche à plusieurs : l'échéance ou la priorité changent pour tout le monde. */
+    modifierLesTaches: (lignes: Tache[], changement: Partial<Tache>) => surLesTaches(supabase.from('taches').update(changement).in('id', lignes.map((t) => t.id))),
     supprimerTache: (t: Tache) => surLesTaches(supabase.from('taches').delete().eq('id', t.id)),
+    supprimerLesTaches: (lignes: Tache[]) => {
+      if (confirm(`Supprimer « ${lignes[0].libelle} » pour les ${lignes.length} personnes ?`)) surLesTaches(supabase.from('taches').delete().in('id', lignes.map((t) => t.id)));
+    },
   };
 }
 
