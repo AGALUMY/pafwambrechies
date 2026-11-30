@@ -14,7 +14,9 @@ type PoleAPreparer = { nom: string; personnes: number };
  */
 export function CreationDuPlanning({ planning }: { planning: PlanningComplet }) {
   const dateDeLAction = planning.action?.date ?? '';
-  const [jours, setJours] = useState<string[]>([dateDeLAction].filter(Boolean));
+  const finDeLAction = planning.action?.dateFin ?? dateDeLAction;
+  // Les dates de la fiche (« Du … au … ») donnent les jours proposés.
+  const [jours, setJours] = useState<string[]>(dateDeLAction ? joursEntre(dateDeLAction, finDeLAction) : []);
   const [horaires, setHoraires] = useState(HORAIRES_PROPOSES);
   const [poles, setPoles] = useState<PoleAPreparer[]>([]);
   const [enCours, setEnCours] = useState(false);
@@ -30,7 +32,7 @@ export function CreationDuPlanning({ planning }: { planning: PlanningComplet }) 
   return (
     <div className="card creation-planning">
       <p className="muted small">Besoin de bras ? Choisissez les jours, découpez-les en créneaux, ajoutez les pôles (stand, buvette…), puis ouvrez le planning aux membres pour qu’ils s’inscrivent depuis l’app.</p>
-      <ChoixDesJours jours={jours} onChanger={setJours} dateDeDepart={dateDeLAction} />
+      <ChoixDesJours jours={jours} onChanger={setJours} dateDeDepart={dateDeLAction} dateDeFin={finDeLAction} />
       <ChoixDesHoraires horaires={horaires} onChanger={setHoraires} estValide={horairesValides} />
       <ChoixDesPoles poles={poles} onChanger={setPoles} />
       <button className="primary" disabled={!jours.length || !horairesValides || enCours} onClick={creer}>
@@ -41,9 +43,9 @@ export function CreationDuPlanning({ planning }: { planning: PlanningComplet }) 
 }
 
 /** 1. Les jours : une période en un geste, puis on retire ou on ajoute une date. */
-function ChoixDesJours({ jours, onChanger, dateDeDepart }: { jours: string[]; onChanger: (j: string[]) => void; dateDeDepart: string }) {
+function ChoixDesJours({ jours, onChanger, dateDeDepart, dateDeFin }: { jours: string[]; onChanger: (j: string[]) => void; dateDeDepart: string; dateDeFin: string }) {
   const [debut, setDebut] = useState(dateDeDepart);
-  const [fin, setFin] = useState(dateDeDepart);
+  const [fin, setFin] = useState(dateDeFin);
   const [autre, setAutre] = useState('');
   const ajouter = (dates: string[]) => onChanger([...new Set([...jours, ...dates])].sort());
   return (

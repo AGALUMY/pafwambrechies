@@ -6,7 +6,7 @@ import { Thread } from '../Discussion';
 import { Drawer } from '../Drawer';
 import { Icon } from '../Icon';
 import { ACTION_STATUTS, dueLabel, isOverdue, nameOf, PRIORITES, type Action, type BureauMember, type Tache } from '../lib';
-import { MODELES, type BrouillonAction, type Priorite } from '../modeles-actions';
+import type { BrouillonAction, Priorite } from '../modeles-actions';
 import { PlanningDeLAction } from './PlanningDeLAction';
 import { TONE } from './PilotageViews';
 import { useFicheAction, type FicheActionEtat, type NouvelleTache } from './useFicheAction';
@@ -32,13 +32,12 @@ export function FicheAction({ action, depart, taches, members, profile, onClose,
       wide
       onClose={fiche.fermer}
       title={<span className="drawer-title"><span className="emoji-box">{champs.emoji || '📌'}</span>{id ? champs.titre || 'Action' : 'Nouvelle action'}</span>}
-      subtitle={id ? <span className={'pill ' + TONE[champs.statut]}>{champs.statut}</span> : 'Un projet du bureau, avec sa liste de tâches : qui fait quoi, et pour quand.'}
+      subtitle={id ? <span className={'pill ' + TONE[champs.statut]}>{champs.statut}</span> : 'Son nom, ses dates et qui s’en occupe. Les tâches s’ajoutent ensuite, dans l’action.'}
       footer={<PiedDeFiche fiche={fiche} />}>
-      {!id && <ModelesRapides fiche={fiche} />}
       <ChampsDeLAction fiche={fiche} members={members} />
       {id
         ? <TachesDeLAction fiche={fiche} taches={taches} members={members} moi={profile.id} />
-        : <TachesPrevues fiche={fiche} />}
+        : <TachesDuModele nombre={fiche.tachesPrevues.length} />}
       {id && <PlanningDeLAction actionId={id} />}
       {id && (
         <section className="drawer-section">
@@ -70,18 +69,6 @@ function PiedDeFiche({ fiche }: { fiche: FicheActionEtat }) {
   );
 }
 
-/** Pour une nouvelle action : partir d'une liste de tâches toute faite plutôt que d'une page blanche. */
-function ModelesRapides({ fiche }: { fiche: FicheActionEtat }) {
-  return (
-    <div className="modeles-rapides">
-      <span className="muted small">Partir d’un modèle :</span>
-      {MODELES.map((m) => (
-        <button key={m.cle} type="button" className="chip" onClick={() => fiche.appliquerModele(m)} title={m.resume}>{m.emoji} {m.titre}</button>
-      ))}
-    </div>
-  );
-}
-
 function ChampsDeLAction({ fiche, members }: { fiche: FicheActionEtat; members: BureauMember[] }) {
   const { champs, modifier, id } = fiche;
   const personnes = members.filter((m) => m.is_bureau || m.id === champs.referent);
@@ -98,45 +85,20 @@ function ChampsDeLAction({ fiche, members }: { fiche: FicheActionEtat; members: 
         <label className="grow">Titre<input type="text" value={champs.titre} onChange={(e) => modifier('titre', e.target.value)} placeholder="Ex. Organiser le Beaujolais nouveau" autoFocus={!id} /></label>
       </div>
       <div className="form-row">
-        <label>Date de l’action<input type="date" value={champs.date_action} onChange={(e) => modifier('date_action', e.target.value)} /></label>
+        <label>Du<input type="date" value={champs.date_action} onChange={(e) => modifier('date_action', e.target.value)} /></label>
+        <label>Au (si plusieurs jours)<input type="date" value={champs.date_fin} min={champs.date_action} onChange={(e) => modifier('date_fin', e.target.value)} /></label>
         <label>Référent<select value={champs.referent} onChange={(e) => modifier('referent', e.target.value)}><option value="">Non assigné</option>{personnes.map((m) => <option key={m.id} value={m.id}>{nameOf(members, m.id)}</option>)}</select></label>
       </div>
-      {/* À la création, l'essentiel d'abord : le statut et le budget attendent dans « Plus d'options ». */}
-      {id ? statutEtBudget : <details className="plus-options"><summary>Plus d’options (statut, budget)</summary>{statutEtBudget}</details>}
+      {/* À la création, l'essentiel seulement : statut et budget se règlent ensuite, dans l'action. */}
+      {id && statutEtBudget}
     </div>
   );
 }
 
-/** Les tâches d'une action pas encore créée : elles seront enregistrées avec elle, confiées au référent. */
-function TachesPrevues({ fiche }: { fiche: FicheActionEtat }) {
-  const { tachesPrevues, setTachesPrevues } = fiche;
-  const [libelle, setLibelle] = useState('');
-  const changer = (rang: number, changement: Partial<(typeof tachesPrevues)[number]>) =>
-    setTachesPrevues(tachesPrevues.map((t, i) => (i === rang ? { ...t, ...changement } : t)));
-  function ajouter() {
-    if (!libelle.trim()) return;
-    setTachesPrevues([...tachesPrevues, { libelle: libelle.trim(), echeance: '', priorite: 'Moyenne' }]);
-    setLibelle('');
-  }
-  return (
-    <section className="drawer-section">
-      <div className="section-head"><h3>Tâches</h3><span className="muted small">{tachesPrevues.length ? 'Créées avec l’action, à ajuster ensuite' : 'Facultatif : vous pourrez en ajouter plus tard'}</span></div>
-      <ul className="task-list editable">
-        {tachesPrevues.map((t, rang) => (
-          <li key={rang} className="task">
-            <input className="grow tache-prevue" type="text" value={t.libelle} onChange={(e) => changer(rang, { libelle: e.target.value })} aria-label="Tâche" />
-            <input className="inline" type="date" value={t.echeance} onChange={(e) => changer(rang, { echeance: e.target.value })} aria-label="Échéance" />
-            <button className="icon-btn" aria-label="Retirer la tâche" onClick={() => setTachesPrevues(tachesPrevues.filter((_, i) => i !== rang))}><Icon name="x" size={15} /></button>
-          </li>
-        ))}
-      </ul>
-      <div className="quick-add">
-        <Icon name="plus" size={15} />
-        <input value={libelle} onChange={(e) => setLibelle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ajouter()} placeholder="Ajouter une tâche… (Entrée)" aria-label="Ajouter une tâche" />
-        {libelle.trim() && <button className="ghost small" onClick={ajouter}>Ajouter</button>}
-      </div>
-    </section>
-  );
+/** Un modèle (ou un événement de l'agenda) prépare des tâches : on le dit, elles se revoient dans l'action. */
+function TachesDuModele({ nombre }: { nombre: number }) {
+  if (!nombre) return null;
+  return <p className="muted small">Cette action arrive avec {nombre} tâche{nombre > 1 ? 's' : ''} préparée{nombre > 1 ? 's' : ''}, à revoir une fois l’action créée.</p>;
 }
 
 function TachesDeLAction({ fiche, taches, members, moi }: { fiche: FicheActionEtat; taches: Tache[]; members: BureauMember[]; moi: string }) {
