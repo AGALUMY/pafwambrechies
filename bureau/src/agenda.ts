@@ -34,9 +34,14 @@ export function echelleDesHeures(poles: PoleDuJour[]): { debut: number; fin: num
 type InscritDuBloc = { pole_id: number; jour: string; debut: string; membre: string | null; nom: string };
 
 /** Un créneau dessiné : sa place en pourcentage de la hauteur, ce qui est pris, et si l'on y est soi-même. */
-export type BlocDAgenda = { pole: PoleDuJour; heure: string; haut: number; hauteur: number; pris: number; besoin: number; noms: string[]; estAMoi: boolean };
+export type BlocDAgenda = { pole: PoleDuJour; heure: string; fin: string; minutes: number; haut: number; hauteur: number; pris: number; besoin: number; noms: string[]; estAMoi: boolean };
 
-/** Les blocs d'un pôle sur l'échelle commune ; les tranches sans besoin (0 personne) ne sont pas dessinées. */
+/**
+ * Les blocs d'un pôle sur l'échelle commune ; les tranches sans besoin (0 personne) ne sont pas
+ * dessinées. Des créneaux qui se suivent avec les mêmes personnes et le même nombre de places
+ * forment un seul bloc (« Inauguration · 18 h 30 – 19 h 30 · 2/4 ») : sinon, des créneaux de
+ * 30 minutes deviennent illisibles.
+ */
 export function blocsDuPole<T extends InscritDuBloc>(pole: PoleDuJour, inscrits: T[], echelle: { debut: number; fin: number }, moi: string): BlocDAgenda[] {
   const total = Math.max(1, echelle.fin - echelle.debut);
   return tranchesDuPole(pole)
@@ -44,14 +49,23 @@ export function blocsDuPole<T extends InscritDuBloc>(pole: PoleDuJour, inscrits:
     .map((heure) => {
       const ici = inscrits.filter((i) => i.pole_id === pole.id && i.jour === pole.jour && i.debut === heure);
       return {
-        pole, heure,
+        pole, heure, fin: heureDe(minutesDe(heure) + pole.horaires.dureeMinutes), minutes: pole.horaires.dureeMinutes,
         haut: ((minutesDe(heure) - echelle.debut) / total) * 100,
         hauteur: (pole.horaires.dureeMinutes / total) * 100,
         pris: ici.length, besoin: besoinDuCreneau(pole, heure),
         noms: ici.map((i) => (i.membre === moi ? 'Vous' : i.nom.split(' ')[0])),
         estAMoi: ici.some((i) => i.membre === moi),
       };
-    });
+    })
+    .reduce<BlocDAgenda[]>(reunirSiIdentique, []);
+}
+
+function reunirSiIdentique(blocs: BlocDAgenda[], bloc: BlocDAgenda): BlocDAgenda[] {
+  const dernier = blocs.at(-1);
+  const seSuivent = dernier && dernier.fin === bloc.heure;
+  const sontIdentiques = dernier && dernier.pris === bloc.pris && dernier.besoin === bloc.besoin && dernier.noms.join() === bloc.noms.join();
+  if (!seSuivent || !sontIdentiques) return [...blocs, bloc];
+  return [...blocs.slice(0, -1), { ...dernier, fin: bloc.fin, minutes: dernier.minutes + bloc.minutes, hauteur: dernier.hauteur + bloc.hauteur }];
 }
 
 /**
