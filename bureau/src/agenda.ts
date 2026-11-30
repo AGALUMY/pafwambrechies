@@ -2,24 +2,7 @@ import { besoinDuCreneau, heureDe, minutesDe } from './creneaux';
 import { tranchesDuPole, type PoleDuJour } from './jours';
 
 // La vue « Agenda » du planning : tous les jours de l'action côte à côte, les heures de haut en bas,
-// chaque pôle dans sa couleur. Ici, seulement les calculs (échelle, couleurs, blocs), testés à part.
-
-/** Huit teintes bien distinctes (agenda-0 à agenda-7 dans planning.css). */
-export const NOMBRE_DE_COULEURS = 8;
-
-const cleDuNom = (nom: string) => nom.trim().toLowerCase();
-
-/**
- * Une couleur par nom de pôle, donnée dans l'ordre de la journée (le premier qui commence a la
- * première) : deux pôles différents n'ont la même couleur qu'au-delà de huit. Un même nom garde
- * sa couleur d'un jour à l'autre.
- */
-export function couleursDesPoles(poles: PoleDuJour[]): (nom: string) => number {
-  const ordre = [...poles].sort((a, b) => minutesDe(a.horaires.debut) - minutesDe(b.horaires.debut) || a.jour.localeCompare(b.jour));
-  const couleurs = new Map<string, number>();
-  for (const pole of ordre) if (!couleurs.has(cleDuNom(pole.nom))) couleurs.set(cleDuNom(pole.nom), couleurs.size % NOMBRE_DE_COULEURS);
-  return (nom) => couleurs.get(cleDuNom(nom)) ?? 0;
-}
+// ses propres créneaux mis en avant. Ici, seulement les calculs (échelle, colonnes, blocs), testés à part.
 
 /** L'échelle commune à tous les jours : de l'heure pleine avant le premier début à l'heure pleine après la dernière fin. */
 export function echelleDesHeures(poles: PoleDuJour[]): { debut: number; fin: number; heures: string[] } {

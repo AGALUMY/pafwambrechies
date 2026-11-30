@@ -216,16 +216,15 @@
 .ajout-jour { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); }
 .ajout-jour label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
 
-/* ── Agenda : tous les jours côte à côte, une couleur par pôle ──────────────────────────────── */
-:root {
-  --agenda-0: #2563eb; --agenda-1: #d97706; --agenda-2: #0d9488; --agenda-3: #c026d3; --agenda-4: #65a30d; --agenda-5: #dc2626; --agenda-6: #0891b2; --agenda-7: #7c3aed;
-}
+/* ── Agenda : tous les jours côte à côte, ses propres créneaux mis en avant ──────────────────── */
 .affichage-planning { margin: 4px 0 12px; align-self: flex-start; }
 .agenda-carte { display: grid; gap: 14px; }
 .agenda-legende { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
 .agenda-legende li { display: inline-flex; align-items: center; gap: 6px; }
-.agenda-legende i { width: 12px; height: 12px; border-radius: 4px; background: var(--c); }
-.agenda-moi-exemple { background: transparent !important; outline: 2px solid var(--text); }
+.agenda-legende i { width: 14px; height: 14px; border-radius: 4px; background: var(--panel); border: 1px solid var(--line-2); }
+.agenda-legende .legende-moi { background: var(--brand); border-color: var(--brand); }
+.agenda-legende .legende-manque { border-left: 4px solid var(--warn); }
+.agenda-legende .legende-plein { border-left: 4px solid var(--ok); }
 .agenda { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
 .agenda-heures { position: relative; flex: 0 0 46px; height: var(--hauteur-agenda); margin-top: 44px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .agenda-heures span { position: absolute; left: 0; transform: translateY(-50%); }
@@ -234,16 +233,16 @@
 .agenda-pistes { display: flex; gap: 4px; height: var(--hauteur-agenda); border-radius: 12px; padding: 0 4px;
   background: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px 64px), var(--panel-2); }
 .agenda-piste { position: relative; flex: 1 1 0; min-width: 34px; }
-.agenda-bloc { position: absolute; left: 0; right: 0; margin: 1px 0; padding: 3px 5px; border-radius: 8px; border: 0; box-shadow: none;
+.agenda-bloc { position: absolute; left: 0; right: 0; margin: 1px 0; padding: 3px 6px; border-radius: 8px; border: 1px solid var(--line-2); box-shadow: none;
   display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 1px; overflow: hidden; text-align: left;
-  background: color-mix(in srgb, var(--c) 22%, var(--panel)); border-left: 4px solid var(--c); color: var(--text); font-size: 11px; line-height: 1.2; }
-.agenda-bloc.plein { background: color-mix(in srgb, var(--c) 45%, var(--panel)); }
-.agenda-bloc.a-moi { outline: 2px solid var(--text); outline-offset: -2px; }
+  background: var(--panel); color: var(--text); font-size: 11px; line-height: 1.2; }
+/* Ses propres créneaux : pleins, à la couleur de l'association, repérables d'un coup d'œil. */
+.agenda-bloc.a-moi { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+/* Il manque du monde : liseré ambre ; complet : liseré vert (aussi sur ses propres créneaux). */
+.agenda-bloc.manque { border-left: 4px solid var(--warn); }
+.agenda-bloc.plein { border-left: 4px solid var(--ok); }
 .agenda-bloc-pole { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .agenda-bloc-compte { font-weight: 650; font-variant-numeric: tabular-nums; }
 .agenda-bloc-noms { opacity: .85; overflow: hidden; text-overflow: ellipsis; }
 .agenda-bloc.court { flex-direction: row; align-items: center; gap: 6px; white-space: nowrap; padding-top: 0; padding-bottom: 0; }
 .agenda-bloc.court .agenda-bloc-pole { flex: 0 1 auto; min-width: 0; }
-.agenda-couleur-0 { --c: var(--agenda-0); } .agenda-couleur-1 { --c: var(--agenda-1); } .agenda-couleur-2 { --c: var(--agenda-2); }
-.agenda-couleur-3 { --c: var(--agenda-3); } .agenda-couleur-4 { --c: var(--agenda-4); } .agenda-couleur-5 { --c: var(--agenda-5); }
-.agenda-couleur-6 { --c: var(--agenda-6); } .agenda-couleur-7 { --c: var(--agenda-7); }

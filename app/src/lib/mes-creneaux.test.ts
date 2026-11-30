@@ -8,7 +8,7 @@ vi.mock('./supabase', () => ({ supabase: {} }));
 const marche: PlanningOuvert = {
   id: 1, emoji: '🎄', titre: 'Marché de Noël', date: '2026-12-12', debut: '10:00', fin: '16:00', duree_minutes: 120,
   poles: [
-    { id: 1, nom: 'Gaufres', jour: '2026-12-12', debut: '10:00', fin: '16:00', duree_minutes: 120, personnes: 2, besoins_par_creneau: {}, pris: { '10:00': 2, '12:00': 1 }, mes_inscriptions: [{ id: 9, debut: '10:00' }] },
+    { id: 1, nom: 'Gaufres', jour: '2026-12-12', debut: '10:00', fin: '16:00', duree_minutes: 120, personnes: 2, besoins_par_creneau: {}, pris: { '10:00': 2, '12:00': 1 }, presents: { '12:00': ['Léa'] }, mes_inscriptions: [{ id: 9, debut: '10:00' }] },
     { id: 2, nom: 'Café', jour: '2026-12-12', debut: '10:00', fin: '16:00', duree_minutes: 120, personnes: 1, besoins_par_creneau: { '10:00': 0 }, pris: { '14:00': 1 }, mes_inscriptions: [] },
   ],
 };
@@ -16,9 +16,9 @@ const marche: PlanningOuvert = {
 describe('mes créneaux', () => {
   it('montre « Vous », la dernière place et les places libres d’un pôle', () => {
     expect(casesDuPole(marche, marche.poles[0])).toEqual([
-      { heure: '10:00', etat: 'vous', libres: 0, inscription: 9 },
-      { heure: '12:00', etat: 'derniere', libres: 1, inscription: null },
-      { heure: '14:00', etat: 'libre', libres: 2, inscription: null },
+      { heure: '10:00', etat: 'vous', libres: 0, inscription: 9, presents: [] },
+      { heure: '12:00', etat: 'derniere', libres: 1, inscription: null, presents: ['Léa'] },
+      { heure: '14:00', etat: 'libre', libres: 2, inscription: null, presents: [] },
     ]);
   });
 

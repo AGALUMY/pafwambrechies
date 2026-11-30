@@ -19,6 +19,8 @@ export type PoleOuvert = {
   besoins_par_creneau: Record<string, number>;
   /** Combien de personnes sont déjà inscrites, par heure de début (« 10:00 »). */
   pris: Record<string, number>;
+  /** Le prénom des autres déjà inscrits, par heure (supabase/creneaux_prenoms_visibles.sql). */
+  presents?: Record<string, string[]>;
   /** remplacant_recherche : la personne cherche quelqu'un pour reprendre sa place (supabase/creneaux.sql, section 9). */
   mes_inscriptions: { id: number; jour?: string; debut: string; remplacant_recherche?: boolean }[];
   /** Les places des autres qui cherchent un remplaçant, sans leur nom. */
@@ -41,7 +43,7 @@ export type PlanningOuvert = {
   poles: PoleOuvert[];
 };
 
-export type CaseDuPlanning = { heure: string; etat: EtatDuCreneau; libres: number; inscription: number | null };
+export type CaseDuPlanning = { heure: string; etat: EtatDuCreneau; libres: number; inscription: number | null; presents: string[] };
 
 /** Les horaires d'un pôle : les siens, ou ceux de l'action pour une base pas encore à jour. */
 export const horairesDuPole = (pole: PoleOuvert, planning?: Pick<PlanningOuvert, 'debut' | 'fin' | 'duree_minutes'>): Horaires => ({
@@ -69,7 +71,10 @@ export function casesDuPole(planning: PlanningOuvert, pole: PoleOuvert): CaseDuP
       const besoin = besoinDuCreneau(pole, heure);
       const pris = pole.pris[heure] ?? 0;
       const mienne = pole.mes_inscriptions.find((i) => i.debut === heure);
-      return { heure, etat: etatDuCreneau({ besoin, pris, estAMoi: !!mienne }), libres: Math.max(0, besoin - pris), inscription: mienne?.id ?? null };
+      return {
+        heure, etat: etatDuCreneau({ besoin, pris, estAMoi: !!mienne }), libres: Math.max(0, besoin - pris), inscription: mienne?.id ?? null,
+        presents: pole.presents?.[heure] ?? [],
+      };
     })
     .filter((c) => c.etat !== 'ferme');
 }
