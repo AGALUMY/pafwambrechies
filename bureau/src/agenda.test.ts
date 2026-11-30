@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { blocsDuPole, couleursDesPoles, echelleDesHeures } from './agenda';
+import { blocsDuPole, colonnesDuJour, couleursDesPoles, echelleDesHeures } from './agenda';
 import type { PoleDuJour } from './jours';
 
 const accueil: PoleDuJour = { id: 1, nom: 'Accueil', personnes: 2, ordre: 0, besoins_par_creneau: { '11:00': 0 }, jour: '2026-12-13', horaires: { debut: '09:00', fin: '13:00', dureeMinutes: 120 } };
@@ -20,5 +20,11 @@ describe('agenda', () => {
     const blocs = blocsDuPole(accueil, [{ pole_id: 1, jour: '2026-12-13', debut: '09:00', membre: 'moi', nom: 'Andy A' }], echelle, 'moi');
     expect(blocs).toHaveLength(1);
     expect(blocs[0]).toMatchObject({ haut: 0, hauteur: 20, pris: 1, besoin: 2, noms: ['Vous'], estAMoi: true });
+  });
+  it('met dans la même colonne les pôles qui ne se chevauchent pas', () => {
+    const midi: PoleDuJour = { ...accueil, id: 3, nom: 'Midi', horaires: { debut: '12:00', fin: '14:00', dureeMinutes: 60 } };
+    const { colonneDe, nombre } = colonnesDuJour([accueil, midi, tombola]);
+    expect(nombre).toBe(2);
+    expect([colonneDe.get(1), colonneDe.get(3), colonneDe.get(2)]).toEqual([0, 1, 0]);
   });
 });

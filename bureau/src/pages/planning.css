@@ -239,7 +239,8 @@
   background: color-mix(in srgb, var(--c) 22%, var(--panel)); border-left: 4px solid var(--c); color: var(--text); font-size: 11px; line-height: 1.2; }
 .agenda-bloc.plein { background: color-mix(in srgb, var(--c) 45%, var(--panel)); }
 .agenda-bloc.a-moi { outline: 2px solid var(--text); outline-offset: -2px; }
-.agenda-bloc-compte { font-weight: 700; font-variant-numeric: tabular-nums; }
+.agenda-bloc-pole { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.agenda-bloc-compte { font-weight: 650; font-variant-numeric: tabular-nums; }
 .agenda-bloc-noms { opacity: .85; overflow: hidden; text-overflow: ellipsis; }
 .agenda-couleur-0 { --c: var(--agenda-0); } .agenda-couleur-1 { --c: var(--agenda-1); } .agenda-couleur-2 { --c: var(--agenda-2); }
 .agenda-couleur-3 { --c: var(--agenda-3); } .agenda-couleur-4 { --c: var(--agenda-4); } .agenda-couleur-5 { --c: var(--agenda-5); }
