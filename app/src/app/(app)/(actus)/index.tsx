@@ -5,6 +5,7 @@ import Animated, { LinearTransition } from 'react-native-reanimated';
 import { useMargeDeLecture } from '@/components/zone-de-lecture';
 import { useEspaceSousOnglets } from '@/hooks/use-espace-sous-onglets';
 import { PushOffer } from '@/components/association';
+import { BesoinDeBras } from '@/components/besoin-de-bras';
 import { CotisationBanner } from '@/components/cotisation-banner';
 import { ParticipationBanner } from '@/components/participation-banner';
 import { PendingPolls } from '@/components/pending-polls';
@@ -55,6 +56,7 @@ export default function ActusScreen() {
         </BrandBand>
         <View style={{ paddingLeft: marges.gauche, paddingRight: marges.droite }}>
           <CotisationBanner />
+          <BesoinDeBras />
         </View>
       </View>
       <Animated.FlatList
