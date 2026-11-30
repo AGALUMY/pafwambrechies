@@ -26,7 +26,7 @@ export function TachesDeLAction({ fiche, taches, members, moi }: Props) {
       </div>
       <ul className="task-list editable">
         {affichees.map((t) => t.lignes.length > 1
-          ? <LigneDeTacheAPlusieurs key={t.cle} tache={t} fiche={fiche} members={members} />
+          ? <LigneDeTacheAPlusieurs key={t.cle} tache={t} fiche={fiche} members={members} moi={moi} />
           : <LigneDeTache key={t.cle} tache={t.modele} fiche={fiche} members={members} />)}
         {!affichees.length && <li className="muted small empty-line">Aucune tâche pour l’instant.</li>}
       </ul>
@@ -56,9 +56,13 @@ function LigneDeTache({ tache: t, fiche, members }: { tache: Tache; fiche: Fiche
   );
 }
 
-/** Une tâche que chacun doit faire : une case par personne, que l'on coche pour elle. */
-function LigneDeTacheAPlusieurs({ tache, fiche, members }: { tache: TacheAffichee; fiche: FicheActionEtat; members: BureauMember[] }) {
+/**
+ * Une tâche que chacun doit faire : une case par personne. Chacun ne coche que la sienne ; le
+ * référent de l'action peut cocher pour les autres (quelqu'un qui l'a prévenu de vive voix).
+ */
+function LigneDeTacheAPlusieurs({ tache, fiche, members, moi }: { tache: TacheAffichee; fiche: FicheActionEtat; members: BureauMember[]; moi: string }) {
   const { modele, lignes, faites, estTerminee } = tache;
+  const estReferent = fiche.champs.referent === moi;
   const changerPourTous = (changement: Partial<Tache>) => fiche.modifierLesTaches(lignes, changement);
   return (
     <li className={'task' + (estTerminee ? ' done' : '')}>
@@ -70,7 +74,8 @@ function LigneDeTacheAPlusieurs({ tache, fiche, members }: { tache: TacheAffiche
             const estFaite = ligne.statut === 'Terminé';
             return (
               <button key={ligne.id} className={'chip' + (estFaite ? ' on' : '')} aria-pressed={estFaite}
-                title={traceDe(ligne, members) ?? undefined}
+                disabled={ligne.responsable !== moi && !estReferent}
+                title={traceDe(ligne, members) ?? (ligne.responsable !== moi && !estReferent ? 'Chacun coche sa propre case' : undefined)}
                 onClick={() => fiche.modifierTache(ligne, { statut: estFaite ? 'À faire' : 'Terminé' })}>
                 {estFaite && <Icon name="check" size={12} />} {nameOf(members, ligne.responsable)}
               </button>
