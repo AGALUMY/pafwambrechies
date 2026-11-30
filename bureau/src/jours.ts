@@ -1,59 +1,57 @@
-import { resumeDesTrous, tranchesDeLaJournee, trousDuPlanning, type Horaires, type Pole } from './creneaux';
+import { creneauxDuPlanning, libelleDeTranche, minutesDe, resumeDesTrous, tranchesDeLaJournee, type Horaires, type Pole, type Trou } from './creneaux';
 
-// Une action sur plusieurs jours (supabase/creneaux_plusieurs_jours.sql) : chaque jour a ses
-// horaires, les pôles sont communs à toute l'action et peuvent être absents un jour. Les dates
-// s'écrivent « AAAA-MM-JJ », comme la base les renvoie.
+// Le planning se construit jour par jour (supabase/creneaux_poles_par_jour.sql) : chaque jour a
+// ses pôles, et chaque pôle ses horaires (« Stand : 10 h – 18 h, créneaux de 2 h, 2 personnes »).
+// Le jour suivant reprend les pôles de la veille. Les dates s'écrivent « AAAA-MM-JJ ».
 
-export type JourDuPlanning = { jour: string; horaires: Horaires };
-
-/** Un pôle tel que la base le garde : ses exceptions peuvent viser une heure (« 10:00 ») ou un jour précis (« 2026-12-13 10:00 »). */
-export type PoleBrut = Pole & { jours_exclus: string[] };
+/** Un pôle d'un jour, avec ses propres horaires. */
+export type PoleDuJour = Pole & { jour: string; horaires: Horaires };
 
 type InscritDatee = { id: number; pole_id: number; jour: string; debut: string; membre: string | null; nom: string; a_reprendre?: boolean };
 
-/** Vrai quand le pôle a été marqué « Pas ce jour-là ». */
-export const estAbsentCeJour = (pole: Pick<PoleBrut, 'jours_exclus'>, jour: string) => pole.jours_exclus.includes(jour);
+export const tranchesDuPole = (pole: PoleDuJour) => tranchesDeLaJournee(pole.horaires);
+export const polesDuJour = <P extends PoleDuJour>(poles: P[], jour: string) => poles.filter((p) => p.jour === jour);
 
-/**
- * Le pôle vu depuis un jour : ses exceptions se lisent alors par heure, comme avant les jours.
- * L'exception propre au jour l'emporte sur celle de l'heure, qui l'emporte sur le nombre du pôle.
- */
-export function poleDuJour(pole: PoleBrut, jour: string): Pole {
-  const besoins: Record<string, number> = {};
-  for (const [cle, valeur] of Object.entries(pole.besoins_par_creneau)) {
-    if (!cle.includes(' ')) besoins[cle] ??= valeur;
-    else if (cle.startsWith(`${jour} `)) besoins[cle.slice(11)] = valeur;
-  }
-  return { id: pole.id, nom: pole.nom, personnes: pole.personnes, ordre: pole.ordre, besoins_par_creneau: besoins };
+/** Tous les créneaux d'un jour, pôle par pôle, avec ce qui manque (0 si complet). */
+export function creneauxDuJour<T extends InscritDatee>(poles: PoleDuJour[], jour: string, inscrits: T[], moi?: string): Trou[] {
+  const duJour = inscrits.filter((i) => i.jour === jour);
+  return polesDuJour(poles, jour).flatMap((pole) => creneauxDuPlanning([pole], tranchesDuPole(pole), duJour, moi));
 }
 
-/**
- * Les exceptions du pôle après « de 10 h à 14 h : 3 personnes » sur un jour. Une action d'un seul
- * jour garde des clés par heure (lues aussi par les anciennes versions de l'app) ; sur plusieurs
- * jours, la clé porte le jour. Revenir au nombre habituel efface l'exception.
- */
-export function changerLesBesoinsDuJour(pole: PoleBrut, jour: string, heures: string[], besoin: number, estSurPlusieursJours: boolean): Record<string, number> {
-  const exceptions = { ...pole.besoins_par_creneau };
-  for (const heure of heures) {
-    const cle = estSurPlusieursJours ? `${jour} ${heure}` : heure;
-    const habituel = estSurPlusieursJours ? (pole.besoins_par_creneau[heure] ?? pole.personnes) : pole.personnes;
-    if (besoin === habituel) delete exceptions[cle];
-    else exceptions[cle] = Math.max(0, besoin);
-  }
-  return exceptions;
+/** Les créneaux d'un jour où il manque du monde, du plus urgent au moins urgent, puis par heure. */
+export function trousDuJour<T extends InscritDatee>(poles: PoleDuJour[], jour: string, inscrits: T[], moi?: string): Trou[] {
+  return creneauxDuJour(poles, jour, inscrits, moi)
+    .filter((c) => c.manque > 0)
+    .sort((a, b) => b.manque - a.manque || minutesDe(a.heure) - minutesDe(b.heure));
 }
 
-/** « Copier ce jour vers… » pour un pôle : les exceptions du jour source remplacent celles du jour cible, présence comprise. */
-export function copierLePoleVers(pole: PoleBrut, source: string, cible: string): Pick<PoleBrut, 'besoins_par_creneau' | 'jours_exclus'> {
-  const besoins: Record<string, number> = {};
-  for (const [cle, valeur] of Object.entries(pole.besoins_par_creneau)) {
-    if (!cle.startsWith(`${cible} `)) besoins[cle] = valeur;
-  }
-  for (const [cle, valeur] of Object.entries(pole.besoins_par_creneau)) {
-    if (cle.startsWith(`${source} `)) besoins[`${cible} ${cle.slice(11)}`] = valeur;
-  }
-  const autres = pole.jours_exclus.filter((j) => j !== cible);
-  return { besoins_par_creneau: besoins, jours_exclus: estAbsentCeJour(pole, source) ? [...autres, cible] : autres };
+/** Combien il manque de personnes chaque jour : pour les pastilles des jours. */
+export function manqueParJour<T extends InscritDatee>(poles: PoleDuJour[], jours: string[], inscrits: T[]): Map<string, number> {
+  return new Map(jours.map((jour) => [jour, resumeDesTrous(trousDuJour(poles, jour, inscrits)).manque]));
+}
+
+/** « Il manque 7 personnes, surtout samedi » : le total sur tous les jours, et le jour qui se détache. */
+export function resumeDeTousLesJours<T extends InscritDatee>(poles: PoleDuJour[], jours: string[], inscrits: T[]): { manque: number; jourLePlusEnManque: string | null } {
+  const parJour = [...manqueParJour(poles, jours, inscrits).entries()].sort((a, b) => b[1] - a[1]);
+  const seDetache = parJour.length > 1 && parJour[0][1] > parJour[1][1];
+  return { manque: parJour.reduce((total, [, n]) => total + n, 0), jourLePlusEnManque: seDetache ? parJour[0][0] : null };
+}
+
+/** « Reprendre la journée du samedi » : les pôles de la veille, recopiés tels quels sur le nouveau jour. */
+export function polesARecopier(poles: PoleDuJour[], source: string, cible: string) {
+  return polesDuJour(poles, source).map((pole) => ({
+    nom: pole.nom, personnes: pole.personnes, ordre: pole.ordre, besoins_par_creneau: pole.besoins_par_creneau,
+    jour: cible, debut: pole.horaires.debut, fin: pole.horaires.fin, duree_minutes: pole.horaires.dureeMinutes,
+  }));
+}
+
+/** « 10 h – 18 h · créneaux de 2 h · 2 pers. en même temps » : le réglage d'un pôle en une ligne. */
+export function resumeDuPole(pole: PoleDuJour): string {
+  const [debut] = libelleDeTranche(pole.horaires.debut, 0).split(' – ');
+  const [fin] = libelleDeTranche(pole.horaires.fin, 0).split(' – ');
+  const d = pole.horaires.dureeMinutes;
+  const duree = d < 60 ? `${d} min` : `${Math.floor(d / 60)} h${d % 60 ? ' 30' : ''}`;
+  return `${debut} – ${fin} · créneaux de ${duree} · ${pole.personnes} pers. en même temps`;
 }
 
 /** Tous les jours du premier au dernier inclus (« du 12 au 14 » → trois dates). */
@@ -68,23 +66,32 @@ export function joursEntre(debut: string, fin: string): string[] {
   return jours;
 }
 
-/** Les créneaux d'un jour où il manque du monde, pôles absents ce jour-là mis de côté. */
-export function trousDuJour<T extends InscritDatee>(poles: PoleBrut[], jour: JourDuPlanning, inscrits: T[], moi?: string) {
-  const presents = poles.filter((p) => !estAbsentCeJour(p, jour.jour)).map((p) => poleDuJour(p, jour.jour));
-  return trousDuPlanning(presents, tranchesDeLaJournee(jour.horaires), inscrits.filter((i) => i.jour === jour.jour), moi);
+/** Le jour à montrer en ouvrant le planning : le prochain à venir, sinon le dernier. */
+export function jourAOuvrir(jours: string[], aujourdhui: string): string | undefined {
+  return jours.find((j) => j >= aujourdhui) ?? jours.at(-1);
 }
 
-/** Combien il manque de personnes chaque jour : pour les pastilles des jours. */
-export function manqueParJour<T extends InscritDatee>(poles: PoleBrut[], jours: JourDuPlanning[], inscrits: T[]): Map<string, number> {
-  return new Map(jours.map((j) => [j.jour, resumeDesTrous(trousDuJour(poles, j, inscrits)).manque]));
+/**
+ * Quand on change le dernier jour d'une action dans sa fiche (« Du … au … ») et qu'elle a déjà un
+ * planning : les jours à ajouter après le dernier, et ceux à retirer après la nouvelle fin. Les
+ * jours du milieu (qui ne se suivent pas forcément) ne bougent pas.
+ */
+export function joursAAligner(jours: string[], fin: string): { aAjouter: string[]; aRetirer: string[] } {
+  const dernier = [...jours].sort().at(-1);
+  if (!dernier) return { aAjouter: [], aRetirer: [] };
+  return { aAjouter: joursEntre(dernier, fin).slice(1), aRetirer: jours.filter((j) => j > fin) };
 }
 
-/** « Il manque 7 personnes, surtout samedi » : le total sur tous les jours, et le jour qui se détache. */
-export function resumeDeTousLesJours<T extends InscritDatee>(poles: PoleBrut[], jours: JourDuPlanning[], inscrits: T[]): { manque: number; jourLePlusEnManque: string | null } {
-  const parJour = [...manqueParJour(poles, jours, inscrits).entries()].sort((a, b) => b[1] - a[1]);
-  const seDetache = parJour.length > 1 && parJour[0][1] > parJour[1][1];
-  return { manque: parJour.reduce((total, [, n]) => total + n, 0), jourLePlusEnManque: seDetache ? parJour[0][0] : null };
+/** Décale une date de plusieurs jours (« 2026-12-12 » + 2 → « 2026-12-14 »). */
+export function decalerLaDate(jour: string, nombreDeJours: number): string {
+  const date = new Date(`${jour}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + nombreDeJours);
+  return date.toISOString().slice(0, 10);
 }
+
+/** Le nombre de jours entre deux dates. */
+export const ecartEnJours = (de: string, a: string) =>
+  Math.round((new Date(`${a}T12:00:00Z`).getTime() - new Date(`${de}T12:00:00Z`).getTime()) / 86400000);
 
 const enDate = (jour: string) => new Date(`${jour}T12:00:00Z`);
 const formater = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('fr-FR', { ...options, timeZone: 'UTC' });
@@ -113,31 +120,3 @@ export function messageDeRelanceDesJours(titre: string, periode: string, resume:
   const surtout = resume.jourLePlusEnManque ? `, surtout ${nomDuJour(resume.jourLePlusEnManque)}` : '';
   return `${titre} ${periode} : il manque ${resume.manque} personne${resume.manque > 1 ? 's' : ''}${surtout}. Un créneau vous tente ?`;
 }
-
-/** Le jour à montrer en ouvrant le planning : le prochain à venir, sinon le dernier. */
-export function jourAOuvrir(jours: JourDuPlanning[], aujourdhui: string): JourDuPlanning | undefined {
-  return jours.find((j) => j.jour >= aujourdhui) ?? jours.at(-1);
-}
-
-/**
- * Quand on change le dernier jour d'une action dans sa fiche (« Du … au … ») et qu'elle a déjà un
- * planning : les jours à ajouter après le dernier, et ceux à retirer après la nouvelle fin. Les
- * jours du milieu (qui ne se suivent pas forcément) ne bougent pas.
- */
-export function joursAAligner(jours: string[], fin: string): { aAjouter: string[]; aRetirer: string[] } {
-  const dernier = [...jours].sort().at(-1);
-  if (!dernier) return { aAjouter: [], aRetirer: [] };
-  const lendemain = joursEntre(dernier, fin).slice(1);
-  return { aAjouter: lendemain, aRetirer: jours.filter((j) => j > fin) };
-}
-
-/** Décale une date de plusieurs jours (« 2026-12-12 » + 2 → « 2026-12-14 »). */
-export function decalerLaDate(jour: string, nombreDeJours: number): string {
-  const date = new Date(`${jour}T12:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + nombreDeJours);
-  return date.toISOString().slice(0, 10);
-}
-
-/** Le nombre de jours entre deux dates. */
-export const ecartEnJours = (de: string, a: string) =>
-  Math.round((new Date(`${a}T12:00:00Z`).getTime() - new Date(`${de}T12:00:00Z`).getTime()) / 86400000);

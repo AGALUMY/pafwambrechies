@@ -25,27 +25,38 @@ const valeursAEnregistrer = (f: ChampsAction) => ({
 });
 
 /**
- * Une action qui a déjà un planning suit son dernier jour : les jours manquants s'ajoutent (avec
- * les horaires du dernier jour), ceux d'après se retirent. Un jour qui a des inscrits ne se retire
- * pas d'ici : le bureau le retire depuis le planning, en connaissance de cause.
+ * Une action qui a déjà un planning suit son dernier jour : les jours manquants s'ajoutent en
+ * reprenant les pôles du dernier jour, ceux d'après se retirent. Un jour qui a des inscrits ne se
+ * retire pas d'ici : le bureau le retire depuis le planning, en connaissance de cause.
+ * Rend le dernier jour réellement gardé quand il diffère de celui demandé.
  */
 async function alignerLePlanningSurLaPeriode(actionId: number, fin: string): Promise<string | null> {
   const [{ data: jours }, { data: inscrits }] = await Promise.all([
-    supabase.from('jours_action').select('jour, debut, fin, duree_minutes').eq('action_id', actionId).order('jour'),
+    supabase.from('jours_action').select('jour').eq('action_id', actionId).order('jour'),
     supabase.rpc('inscrits_de_l_action', { p_action: actionId }),
   ]);
-  const lignes = (jours as { jour: string; debut: string; fin: string; duree_minutes: number }[] | null) ?? [];
-  if (!lignes.length) return null;
-  const { aAjouter, aRetirer } = joursAAligner(lignes.map((j) => j.jour), fin);
+  const dates = ((jours as { jour: string }[] | null) ?? []).map((j) => j.jour);
+  if (!dates.length) return null;
+  const { aAjouter, aRetirer } = joursAAligner(dates, fin);
+  if (aAjouter.length) await ajouterDesJoursEnReprenant(actionId, dates.at(-1)!, aAjouter);
   const occupes = new Set(((inscrits as { jour: string }[] | null) ?? []).map((i) => i.jour));
   const retirables = aRetirer.filter((j) => !occupes.has(j));
-  const modele = lignes.at(-1)!;
-  if (aAjouter.length) await supabase.from('jours_action').insert(aAjouter.map((jour) => ({ action_id: actionId, jour, debut: modele.debut, fin: modele.fin, duree_minutes: modele.duree_minutes })));
-  if (retirables.length) await supabase.from('jours_action').delete().eq('action_id', actionId).in('jour', retirables);
+  if (retirables.length) {
+    await supabase.from('poles').delete().eq('action_id', actionId).in('jour', retirables);
+    await supabase.from('jours_action').delete().eq('action_id', actionId).in('jour', retirables);
+  }
   if (retirables.length === aRetirer.length) return null;
   toast('Des bénévoles sont inscrits après cette date : retirez ces jours depuis le planning.', 'error');
-  // Le dernier jour réellement gardé, pour que la fiche affiche la vraie fin.
   return aRetirer.filter((j) => occupes.has(j)).sort().at(-1)!;
+}
+
+/** Les nouveaux jours, avec les pôles du jour modèle recopiés (« Reprendre la journée »). */
+async function ajouterDesJoursEnReprenant(actionId: number, modele: string, jours: string[]) {
+  const { data } = await supabase.from('poles').select('nom, personnes, ordre, besoins_par_creneau, debut, fin, duree_minutes')
+    .eq('action_id', actionId).eq('jour', modele).not('debut', 'is', null);
+  await supabase.from('jours_action').insert(jours.map((jour) => ({ action_id: actionId, jour })));
+  const poles = (data as Record<string, unknown>[] | null) ?? [];
+  if (poles.length) await supabase.from('poles').insert(jours.flatMap((jour) => poles.map((p) => ({ ...p, action_id: actionId, jour }))));
 }
 
 /** Enregistre l'action, puis ses tâches prévues (confiées au référent). Rend son identifiant, ou null. */

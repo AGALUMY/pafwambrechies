@@ -1,6 +1,6 @@
 import { chargerLeBilan, periodesDuBilan, resumeDuBilan } from './bilan';
 import { resumeDesTrous } from './creneaux';
-import { resumeDeTousLesJours, trousDuJour, type JourDuPlanning, type PoleBrut } from './jours';
+import { resumeDeTousLesJours, trousDuJour, type PoleDuJour } from './jours';
 import { daysUntil, supabase } from './lib';
 import { jourLocal, resumeDuPointage, type Presence } from './pointage';
 
@@ -19,7 +19,7 @@ type InscritLu = { id: number; pole_id: number; jour: string; debut: string; mem
 
 const versAction = (l: LigneAction): ActionDuPlanning => ({ id: l.id, titre: l.titre, emoji: l.emoji, date: l.date_action });
 
-type LigneJour = { jour: string; debut: string; fin: string; duree_minutes: number };
+type LignePole = { id: number; nom: string; personnes: number; ordre: number; besoins_par_creneau: Record<string, number>; jour: string; debut: string; fin: string; duree_minutes: number };
 
 /** La prochaine action avec un planning, y compris celle dont un jour est déjà passé mais pas le dernier. */
 async function chargerLaProchaine(aujourdhui: string): Promise<ProchaineAction | null> {
@@ -27,18 +27,19 @@ async function chargerLaProchaine(aujourdhui: string): Promise<ProchaineAction |
     .or(`date_action.gte.${aujourdhui},date_fin.gte.${aujourdhui}`).order('date_action').limit(1);
   const ligne = (data as LigneAction[] | null)?.[0];
   if (!ligne) return null;
-  const [jours, poles, inscrits] = await Promise.all([
-    supabase.from('jours_action').select('jour, debut, fin, duree_minutes').eq('action_id', ligne.id).order('jour'),
-    supabase.from('poles').select('id, nom, personnes, besoins_par_creneau, ordre, jours_exclus').eq('action_id', ligne.id),
+  const [poles, inscrits] = await Promise.all([
+    supabase.from('poles').select('id, nom, personnes, ordre, besoins_par_creneau, jour, debut, fin, duree_minutes').eq('action_id', ligne.id).not('debut', 'is', null),
     supabase.rpc('inscrits_de_l_action', { p_action: ligne.id }),
   ]);
-  const lesJours: JourDuPlanning[] = ((jours.data as LigneJour[] | null) ?? [])
-    .map((j) => ({ jour: j.jour, horaires: { debut: j.debut.slice(0, 5), fin: j.fin.slice(0, 5), dureeMinutes: j.duree_minutes } }));
-  const lesPoles = (poles.data as PoleBrut[] | null) ?? [];
+  const lesPoles: PoleDuJour[] = ((poles.data as LignePole[] | null) ?? []).map((p) => ({
+    id: p.id, nom: p.nom, personnes: p.personnes, ordre: p.ordre, besoins_par_creneau: p.besoins_par_creneau, jour: p.jour,
+    horaires: { debut: p.debut.slice(0, 5), fin: p.fin.slice(0, 5), dureeMinutes: p.duree_minutes },
+  }));
+  const jours = [...new Set(lesPoles.map((p) => p.jour))].sort();
   const lesInscrits = (inscrits.data as InscritLu[] | null) ?? [];
-  const { manque } = resumeDeTousLesJours(lesPoles, lesJours, lesInscrits);
+  const { manque } = resumeDeTousLesJours(lesPoles, jours, lesInscrits);
   // « Surtout au pôle… » n'a de sens que sur un seul jour ; sur plusieurs, la page Planning le dit jour par jour.
-  const poleLePlusEnManque = lesJours.length === 1 ? resumeDesTrous(trousDuJour(lesPoles, lesJours[0], lesInscrits)).poleLePlusEnManque : null;
+  const poleLePlusEnManque = jours.length === 1 ? resumeDesTrous(trousDuJour(lesPoles, jours[0], lesInscrits)).poleLePlusEnManque : null;
   return { ...versAction(ligne), dansJours: Math.max(0, daysUntil(ligne.date_action)), manque, poleLePlusEnManque };
 }
 

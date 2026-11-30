@@ -5,7 +5,7 @@ import { chercherDesAdherents } from '../recherche-adherents';
 import { Avatar, Icon } from '../Icon';
 import type { Inscrit } from './usePlanning';
 import { useAdherentsInscrits } from './useAdherentsInscrits';
-import type { PlanningEtat } from './vue-du-jour';
+import { dureeDuPole, type PlanningEtat } from './vue-du-jour';
 
 export type Creneau = { pole: Pole; heure: string; planning: PlanningEtat; moi: string };
 
@@ -24,7 +24,7 @@ export function CaseDuCreneau({ pole, heure, planning, moi }: Creneau) {
         {inscrits.map((inscrit) => <Personne key={inscrit.id} inscrit={inscrit} estMoi={inscrit.membre === moi} planning={planning} />)}
         {Array.from({ length: libres }, (_, rang) => (
           <button key={rang} className={'siege' + (estOuvert && rang === 0 ? ' actif' : '')} aria-haspopup="dialog"
-            aria-label={`Place libre, ${pole.nom}, ${libelleDeTranche(heure, planning.horaires.dureeMinutes)}`}
+            aria-label={`Place libre, ${pole.nom}, ${libelleDeTranche(heure, dureeDuPole(pole))}`}
             onClick={() => setEstOuvert(true)}>+ Place libre</button>
         ))}
       </div>
@@ -64,7 +64,7 @@ export function ChoixDUnePlace({ pole, heure, planning, moi, onFermer }: Creneau
     document.addEventListener('mousedown', siDehors);
     return () => document.removeEventListener('mousedown', siDehors);
   }, [onFermer]);
-  const libelle = libelleDeTranche(heure, planning.horaires.dureeMinutes);
+  const libelle = libelleDeTranche(heure, dureeDuPole(pole));
   return (
     <div ref={panneau} className="choix-place" role="dialog" aria-label={`${pole.nom}, ${libelle}`}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onFermer(); } }}>

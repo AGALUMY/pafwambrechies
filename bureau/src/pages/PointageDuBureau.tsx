@@ -6,7 +6,7 @@ import type { PlanningEtat } from './vue-du-jour';
  * Le pointage depuis l'ordinateur, le jour J ou après coup : qui est vraiment venu, rangé par
  * heure. Recliquer sur le bouton choisi annule ; sans pointage, la personne compte comme venue.
  */
-export function PointageDuBureau({ planning, dureeMinutes }: { planning: PlanningEtat; dureeMinutes: number }) {
+export function PointageDuBureau({ planning }: { planning: PlanningEtat }) {
   if (!planning.inscrits.length) return null;
   return (
     <section className="card pointage" aria-labelledby="titre-pointage">
@@ -16,9 +16,10 @@ export function PointageDuBureau({ planning, dureeMinutes }: { planning: Plannin
           <span className="muted small" aria-live="polite">{phraseDuPointage(resumeDuPointage(planning.inscrits))}</span>
         </div>
       </div>
-      {tranchesAPointer(planning, dureeMinutes).map((tranche) => (
+      {/* Chaque pôle a sa durée de créneau : on range par heure d'arrivée (« À 10 h »). */}
+      {tranchesAPointer(planning, 0).map((tranche) => (
         <div key={tranche.heure} className="pointage-tranche">
-          <h3 className="small muted">{tranche.libelle}</h3>
+          <h3 className="small muted">À {tranche.libelle.split(' – ')[0]}</h3>
           <ul>
             {tranche.inscrits.map(({ inscrit, nomDuPole }) => (
               <LigneDePointage key={inscrit.id} inscrit={inscrit} nomDuPole={nomDuPole}
