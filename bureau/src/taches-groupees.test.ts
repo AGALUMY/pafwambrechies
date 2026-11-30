@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { lignesDeLaNouvelleTache, regrouperLesTaches, type TacheGroupee } from './taches-groupees';
+import { lignesDeLaNouvelleTache, phraseDuChangement, regrouperLesTaches, type TacheGroupee } from './taches-groupees';
 
 const tache = (id: number, groupe: string | null, statut: TacheGroupee['statut'] = 'À faire'): TacheGroupee =>
   ({ id, action_id: 1, libelle: 'Mettre dans son agenda', responsable: `m${id}`, echeance: null, statut, priorite: 'Moyenne', groupe });
@@ -24,5 +24,13 @@ describe('lignesDeLaNouvelleTache', () => {
   it('garde une seule ligne sans groupe pour une personne ou personne', () => {
     expect(lignesDeLaNouvelleTache({ libelle: 'X' }, ['a'], 'g')).toEqual([{ libelle: 'X', responsable: 'a', groupe: null }]);
     expect(lignesDeLaNouvelleTache({ libelle: 'X' }, [], 'g')).toEqual([{ libelle: 'X', responsable: null, groupe: null }]);
+  });
+});
+
+describe('phraseDuChangement', () => {
+  it('dit qui a coché ou décoché, et quand', () => {
+    expect(phraseDuChangement('Terminé', 'Adélaïde', '2026-11-30T16:56:00Z')).toBe('Cochée par Adélaïde le 30 nov. à 17 h 56');
+    expect(phraseDuChangement('À faire', null, '2026-11-30T17:05:00Z')).toBe('Décochée par quelqu’un le 30 nov. à 18 h 05');
+    expect(phraseDuChangement('Terminé', 'Andy', null)).toBeNull();
   });
 });

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Icon } from '../Icon';
 import { dueLabel, isOverdue, nameOf, PRIORITES, type BureauMember, type Tache } from '../lib';
 import type { Priorite } from '../modeles-actions';
-import { regrouperLesTaches, type TacheAffichee } from '../taches-groupees';
+import { phraseDuChangement, regrouperLesTaches, type TacheAffichee } from '../taches-groupees';
 import type { FicheActionEtat, NouvelleTache } from './useFicheAction';
 
 type Props = { fiche: FicheActionEtat; taches: Tache[]; members: BureauMember[]; moi: string };
@@ -48,6 +48,7 @@ function LigneDeTache({ tache: t, fiche, members }: { tache: Tache; fiche: Fiche
           </select>
           <ReglagesDeTache tache={t} onChanger={(changement) => fiche.modifierTache(t, changement)} />
         </div>
+        <TracesDesLignes lignes={[t]} members={members} />
       </div>
       {t.echeance && <span className={'due' + (isOverdue(t.echeance, t.statut) ? ' late' : '')}>{dueLabel(t.echeance)}</span>}
       <button className="icon-btn" aria-label="Supprimer la tâche" onClick={() => fiche.supprimerTache(t)}><Icon name="trash" size={15} /></button>
@@ -69,6 +70,7 @@ function LigneDeTacheAPlusieurs({ tache, fiche, members }: { tache: TacheAffiche
             const estFaite = ligne.statut === 'Terminé';
             return (
               <button key={ligne.id} className={'chip' + (estFaite ? ' on' : '')} aria-pressed={estFaite}
+                title={traceDe(ligne, members) ?? undefined}
                 onClick={() => fiche.modifierTache(ligne, { statut: estFaite ? 'À faire' : 'Terminé' })}>
                 {estFaite && <Icon name="check" size={12} />} {nameOf(members, ligne.responsable)}
               </button>
@@ -76,11 +78,25 @@ function LigneDeTacheAPlusieurs({ tache, fiche, members }: { tache: TacheAffiche
           })}
         </div>
         <div className="task-meta"><ReglagesDeTache tache={modele} onChanger={changerPourTous} /></div>
+        <TracesDesLignes lignes={lignes} members={members} />
       </div>
       {modele.echeance && <span className={'due' + (isOverdue(modele.echeance, estTerminee ? 'Terminé' : 'À faire') ? ' late' : '')}>{dueLabel(modele.echeance)}</span>}
       <button className="icon-btn" aria-label="Supprimer la tâche pour tout le monde" onClick={() => fiche.supprimerLesTaches(lignes)}><Icon name="trash" size={15} /></button>
     </li>
   );
+}
+
+const traceDe = (tache: Tache, members: BureauMember[]) =>
+  phraseDuChangement(tache.statut, tache.statut_change_par ? nameOf(members, tache.statut_change_par) : null, tache.statut_change_le);
+
+/** Qui a coché ou décoché, et quand : une ligne discrète par changement connu, le plus récent d'abord. */
+function TracesDesLignes({ lignes, members }: { lignes: Tache[]; members: BureauMember[] }) {
+  const traces = [...lignes]
+    .filter((t) => t.statut_change_le)
+    .sort((a, b) => (b.statut_change_le ?? '').localeCompare(a.statut_change_le ?? ''))
+    .map((t) => (lignes.length > 1 ? `${nameOf(members, t.responsable)} : ` : '') + traceDe(t, members));
+  if (!traces.length) return null;
+  return <div className="trace-tache">{traces.map((trace) => <span key={trace}>{trace}</span>)}</div>;
 }
 
 /** L'échéance et la priorité d'une tâche (pour une tâche à plusieurs : pour tout le monde). */

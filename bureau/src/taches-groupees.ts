@@ -26,3 +26,16 @@ export function lignesDeLaNouvelleTache<T extends object>(base: T, responsables:
   if (responsables.length <= 1) return [{ ...base, responsable: responsables[0] ?? null, groupe: null }];
   return responsables.map((responsable) => ({ ...base, responsable, groupe }));
 }
+
+/**
+ * « Cochée par Adélaïde le 30 nov. à 17 h 56 » : la trace laissée par la base (supabase/taches_qui_coche.sql).
+ * Rien quand personne n'a encore changé le statut depuis que la trace existe.
+ */
+export function phraseDuChangement(statut: Tache['statut'], qui: string | null, le: string | null | undefined): string | null {
+  if (!le) return null;
+  const date = new Date(le);
+  const jour = date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' });
+  const heure = date.toLocaleTimeString('fr-FR', { hour: 'numeric', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', ' h ');
+  const geste = statut === 'Terminé' ? 'Cochée' : statut === 'En cours' ? 'Passée en cours' : 'Décochée';
+  return `${geste} par ${qui ?? 'quelqu’un'} le ${jour} à ${heure}`;
+}
