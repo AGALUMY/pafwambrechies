@@ -7,7 +7,7 @@ export type InscriptionTenue = {
   tenant_id: string;
   membre: string | null;
   presence: "venu" | "absent" | null;
-  poles: { actions: { id: number; titre: string; date_action: string; remerciement_envoye_le: string | null } };
+  poles: { actions: { id: number; titre: string; date_action: string; date_fin: string | null; remerciement_envoye_le: string | null } };
 };
 
 export type Remerciement = { tenantId: string; actionId: number; titre: string; tenus: number; membres: string[] };
@@ -17,7 +17,8 @@ export function remerciementsAEnvoyer(inscriptions: InscriptionTenue[], hier: st
   const parAction = new Map<number, Remerciement>();
   for (const i of inscriptions) {
     const action = i.poles.actions;
-    if (action.date_action !== hier || action.remerciement_envoye_le || i.presence === "absent") continue;
+    // Le merci part le lendemain du dernier jour, pour tous les jours de l'action.
+    if ((action.date_fin ?? action.date_action) !== hier || action.remerciement_envoye_le || i.presence === "absent") continue;
     const groupe = parAction.get(action.id) ?? { tenantId: i.tenant_id, actionId: action.id, titre: action.titre, tenus: 0, membres: [] };
     groupe.tenus += 1;
     if (i.membre && !groupe.membres.includes(i.membre)) groupe.membres.push(i.membre);

@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { texteDeLaPropositionDEchange, texteDeLEchangeAccepte, type EchangeANotifier } from "./echanges";
 
 const echange: EchangeANotifier = {
-  id: 1, tenant_id: "t", propose_par: "julien", pole_vise: 2, debut_vise: "14:00:00", statut: "en_attente",
-  offerte: { debut: "10:00:00", poles: { nom: "Gaufres", actions: { id: 7, titre: "Marché de Noël", creneau_duree_minutes: 120 } } },
-  vise: { nom: "Café" },
+  id: 1, tenant_id: "t", propose_par: "julien", pole_vise: 2, jour_vise: "2026-12-12", debut_vise: "14:00:00", statut: "en_attente",
+  offerte: { jour: "2026-12-12", debut: "10:00:00", poles: { nom: "Gaufres", duree_minutes: 120, actions: { id: 7, titre: "Marché de Noël", date_fin: null, creneau_duree_minutes: 120 } } },
+  vise: { nom: "Café", duree_minutes: 120 },
 };
 
 describe("échange de créneaux : notifications", () => {

@@ -113,7 +113,7 @@ async function envoyerLesRappels(taches: TacheANotifier[], aujourdhui: string): 
 }
 
 const COLONNES_CRENEAUX =
-  "id, tenant_id, debut, membre, annulee_le, annulation_notifiee, rappel_veille_le, poles!inner(nom, actions!inner(id, titre, date_action, referent, creneau_duree_minutes))";
+  "id, tenant_id, jour, debut, membre, annulee_le, annulation_notifiee, rappel_veille_le, poles!inner(nom, duree_minutes, actions!inner(id, titre, date_action, date_fin, referent, creneau_duree_minutes))";
 
 /** Le référent apprend qu'une place s'est libérée ; chaque désinscription n'est annoncée qu'une fois. */
 async function envoyerLesDesistements(): Promise<number> {
@@ -133,11 +133,11 @@ async function envoyerLesDesistements(): Promise<number> {
   return envoyes;
 }
 
-/** La veille de l'action, chaque inscrit reçoit un rappel de ses créneaux, une seule fois. */
+/** La veille de chaque jour, chaque inscrit reçoit un rappel de ses créneaux de ce jour, une seule fois. */
 async function envoyerLesRappelsDeCreneaux(aujourdhui: string): Promise<number> {
   const demain = lendemain(aujourdhui);
   const { data, error } = await sb.from("inscriptions_creneaux").select(COLONNES_CRENEAUX)
-    .eq("poles.actions.date_action", demain).is("annulee_le", null).is("rappel_veille_le", null).not("membre", "is", null);
+    .eq("jour", demain).is("annulee_le", null).is("rappel_veille_le", null).not("membre", "is", null);
   if (error) throw error;
   let envoyes = 0;
   for (const rappel of rappelsDeLaVeille((data ?? []) as unknown as InscriptionANotifier[], demain)) {
@@ -169,7 +169,7 @@ async function envoyerLesReprises(): Promise<number> {
 async function envoyerLesPlacesSansRemplacant(aujourdhui: string): Promise<number> {
   const demain = lendemain(aujourdhui);
   const { data, error } = await sb.from("inscriptions_creneaux").select(COLONNES_REMPLACEMENT)
-    .eq("poles.actions.date_action", demain).is("annulee_le", null).not("remplacant_recherche_le", "is", null).is("sans_remplacant_signale_le", null);
+    .eq("jour", demain).is("annulee_le", null).not("remplacant_recherche_le", "is", null).is("sans_remplacant_signale_le", null);
   if (error) throw error;
   const groupes = placesSansRemplacant((data ?? []) as unknown as InscriptionRemplacee[], demain);
   if (!groupes.length) return 0;
@@ -185,7 +185,7 @@ async function envoyerLesPlacesSansRemplacant(aujourdhui: string): Promise<numbe
 }
 
 const COLONNES_ECHANGES =
-  "id, tenant_id, propose_par, pole_vise, debut_vise, statut, offerte:inscriptions_creneaux!inscription_offerte(debut, poles!inner(nom, actions!inner(id, titre, creneau_duree_minutes))), vise:poles!pole_vise(nom)";
+  "id, tenant_id, propose_par, pole_vise, jour_vise, debut_vise, statut, offerte:inscriptions_creneaux!inscription_offerte(jour, debut, poles!inner(nom, duree_minutes, actions!inner(id, titre, date_fin, creneau_duree_minutes))), vise:poles!pole_vise(nom, duree_minutes)";
 
 /** Un échange proposé : les adhérents inscrits sur le créneau visé l'apprennent, une seule fois. */
 async function envoyerLesPropositionsDEchange(): Promise<number> {
@@ -195,7 +195,7 @@ async function envoyerLesPropositionsDEchange(): Promise<number> {
   let envoyes = 0;
   for (const e of echanges.filter((e) => e.statut === "en_attente")) {
     const { data: vises } = await sb.from("inscriptions_creneaux").select("membre")
-      .eq("pole_id", e.pole_vise).eq("debut", e.debut_vise).is("annulee_le", null).not("membre", "is", null).neq("membre", e.propose_par);
+      .eq("pole_id", e.pole_vise).eq("jour", e.jour_vise).eq("debut", e.debut_vise).is("annulee_le", null).not("membre", "is", null).neq("membre", e.propose_par);
     for (const v of vises ?? []) {
       envoyes += await envoyerA(e.tenant_id, v.membre as string, texteDeLaPropositionDEchange(e), { planning_action: e.offerte.poles.actions.id });
     }
@@ -216,15 +216,20 @@ async function envoyerLesEchangesAcceptes(): Promise<number> {
   return envoyes;
 }
 
-/** Le lendemain de l'action, chaque bénévole venu est remercié avec le bilan ; une seule fois par action. */
+const COLONNES_REMERCIEMENT = "tenant_id, membre, presence, poles!inner(actions!inner(id, titre, date_action, date_fin, remerciement_envoye_le))";
+
+/** Le lendemain du dernier jour de l'action, chaque bénévole venu est remercié avec le bilan ; une seule fois par action. */
 async function envoyerLesRemerciements(aujourdhui: string): Promise<number> {
   const hier = veille(aujourdhui);
-  const { data, error } = await sb.from("inscriptions_creneaux")
-    .select("tenant_id, membre, presence, poles!inner(actions!inner(id, titre, date_action, remerciement_envoye_le))")
-    .eq("poles.actions.date_action", hier).is("poles.actions.remerciement_envoye_le", null).is("annulee_le", null);
-  if (error) throw error;
+  // Deux lectures : les actions d'un jour (pas de date de fin) et celles dont le dernier jour était hier.
+  const lire = (colonne: string) => sb.from("inscriptions_creneaux").select(COLONNES_REMERCIEMENT)
+    .eq(colonne, hier).is("poles.actions.remerciement_envoye_le", null).is("annulee_le", null);
+  const [unJour, plusieursJours] = await Promise.all([lire("poles.actions.date_action"), lire("poles.actions.date_fin")]);
+  if (unJour.error) throw unJour.error;
+  if (plusieursJours.error) throw plusieursJours.error;
+  const inscriptions = [...(unJour.data ?? []), ...(plusieursJours.data ?? [])] as unknown as InscriptionTenue[];
   let envoyes = 0;
-  for (const r of remerciementsAEnvoyer((data ?? []) as unknown as InscriptionTenue[], hier)) {
+  for (const r of remerciementsAEnvoyer(inscriptions, hier)) {
     for (const membre of r.membres) envoyes += await envoyerA(r.tenantId, membre, texteDuRemerciement(r), { planning_action: r.actionId });
     await sb.from("actions").update({ remerciement_envoye_le: new Date().toISOString() }).eq("id", r.actionId);
   }

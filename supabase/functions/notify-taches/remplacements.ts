@@ -25,7 +25,7 @@ export function placesSansRemplacant(inscriptions: InscriptionRemplacee[], demai
   const parAction = new Map<number, SansRemplacant>();
   for (const i of inscriptions) {
     const action = i.poles.actions;
-    if (!i.remplacant_recherche_le || i.annulee_le || i.sans_remplacant_signale_le || action.date_action !== demain || !action.referent) continue;
+    if (!i.remplacant_recherche_le || i.annulee_le || i.sans_remplacant_signale_le || i.jour !== demain || !action.referent) continue;
     const groupe = parAction.get(action.id) ?? { tenantId: i.tenant_id, referent: action.referent, actionId: action.id, titre: action.titre, places: [], ids: [] };
     groupe.places.push({ membre: i.membre, creneau: creneauDe(i) });
     groupe.ids.push(i.id);

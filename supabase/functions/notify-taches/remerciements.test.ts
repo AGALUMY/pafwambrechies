@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { remerciementsAEnvoyer, texteDuRemerciement, type InscriptionTenue } from "./remerciements";
 
-const action = { id: 7, titre: "Marché de Noël", date_action: "2026-12-12", remerciement_envoye_le: null };
+const action = { id: 7, titre: "Marché de Noël", date_action: "2026-12-12", date_fin: null as string | null, remerciement_envoye_le: null };
 const inscription = (membre: string | null, presence: InscriptionTenue["presence"] = null, a = action): InscriptionTenue =>
   ({ tenant_id: "t", membre, presence, poles: { actions: a } });
 
@@ -27,5 +27,11 @@ describe("remerciement du lendemain", () => {
     const base = { tenantId: "t", actionId: 7, titre: "Marché de Noël", membres: [] };
     expect(texteDuRemerciement({ ...base, tenus: 42 })).toBe("Merci pour votre aide à « Marché de Noël » ! Ensemble, 42 créneaux tenus.");
     expect(texteDuRemerciement({ ...base, tenus: 1 })).toBe("Merci pour votre aide à « Marché de Noël » ! Votre créneau a bien été tenu.");
+  });
+
+  it("sur plusieurs jours : remercie le lendemain du dernier jour seulement", () => {
+    const deuxJours = { ...action, date_fin: "2026-12-13" };
+    expect(remerciementsAEnvoyer([inscription("lea", null, deuxJours)], "2026-12-12")).toEqual([]);
+    expect(remerciementsAEnvoyer([inscription("lea", null, deuxJours)], "2026-12-13")).toHaveLength(1);
   });
 });
