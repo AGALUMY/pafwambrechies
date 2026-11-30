@@ -35,7 +35,9 @@ a { color: var(--brand); text-decoration: none; } a:hover { text-decoration: und
 
 /* ── Surfaces ────────────────────────────────────────────────────────────── */
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 20px; margin-bottom: 16px; box-shadow: var(--shadow-1); }
-.card.flush { padding: 0; overflow-x: auto; overflow-y: hidden; } .card.ok { border-color: var(--ok); }
+.card.flush { padding: 0; overflow-x: auto; overflow-y: hidden; }
+/* Un tableau trop large pour sa carte (tablette, petite fenêtre) défile dans la carte au lieu d'en sortir. */
+.card:has(> table) { overflow-x: auto; } .card.ok { border-color: var(--ok); }
 .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .empty { display: grid; justify-items: center; text-align: center; gap: 6px; padding: 34px 16px; color: var(--text-2); }
