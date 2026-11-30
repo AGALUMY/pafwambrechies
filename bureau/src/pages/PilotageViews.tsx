@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { Avatar, Empty, Icon } from '../Icon';
 import { ACTION_STATUTS, daysUntil, dernierJourDe, dueLabel, isOverdue, nameOf, today, type Action, type BureauMember, type Tache } from '../lib';
+import { regrouperLesTaches, type TacheAffichee } from '../taches-groupees';
 
 export type ViewProps = {
   actions: Action[]; taches: Tache[]; members: BureauMember[]; me: string;
@@ -45,6 +46,22 @@ function TaskRow({ t, members, onToggle, who, actionOf, leaving }: { t: Tache; m
         {(who || a) && <div className="task-meta muted">{a && <span>{a.emoji || '📌'} {a.titre}</span>}{who && a && ' · '}{who && nameOf(members, t.responsable)}</div>}
       </div>
       {t.echeance && <span className={'due' + (late ? ' late' : '')}>{dueLabel(t.echeance)}</span>}
+    </li>
+  );
+}
+
+/** Une tâche que chacun doit faire, dans la chronologie : où on en est (« 1/3 ») et qui ne l'a pas encore faite. */
+function LigneAPlusieurs({ tache, members }: { tache: TacheAffichee; members: BureauMember[] }) {
+  const restent = tache.lignes.filter((t) => t.statut !== 'Terminé').map((t) => nameOf(members, t.responsable));
+  const { modele } = tache;
+  return (
+    <li className="task">
+      <span className="compte-a-plusieurs">{tache.faites}/{tache.lignes.length}</span>
+      <div className="grow">
+        <div className="task-title">{modele.libelle}{modele.priorite === 'Haute' && <span className="pill bad">Haute</span>}</div>
+        <div className="task-meta muted">Reste : {restent.join(', ')}</div>
+      </div>
+      {modele.echeance && <span className={'due' + (isOverdue(modele.echeance, 'À faire') ? ' late' : '')}>{dueLabel(modele.echeance)}</span>}
     </li>
   );
 }
@@ -140,8 +157,9 @@ export function Chronologie({ actions, taches, members, onOpen, onToggle, onAddT
 
   const Item = ({ a }: { a: Action }) => {
     const list = taches.filter((t) => t.action_id === a.id).sort(byDue);
-    const openT = list.filter((t) => t.statut !== 'Terminé');
-    const late = openT.filter((t) => isOverdue(t.echeance, t.statut)).length;
+    // Une tâche confiée à plusieurs compte pour une, tant qu'une personne ne l'a pas faite.
+    const openT = regrouperLesTaches(list).filter((t) => !t.estTerminee);
+    const late = openT.filter((t) => isOverdue(t.modele.echeance, 'À faire')).length;
     const isOpen = expanded.has(a.id) || (openT.length > 0 && openT.length <= 3);
     const d = daysUntil(dernierJourDe(a));
     return (
@@ -164,7 +182,9 @@ export function Chronologie({ actions, taches, members, onOpen, onToggle, onAddT
           <Progress list={list} />
           {isOpen && (
             <>
-              {openT.length > 0 && <ul className="task-list">{openT.map((t) => <TaskRow key={t.id} t={t} members={members} onToggle={onToggle} who leaving={leaving?.has(t.id)} />)}</ul>}
+              {openT.length > 0 && <ul className="task-list">{openT.map((t) => t.lignes.length > 1
+                ? <LigneAPlusieurs key={t.cle} tache={t} members={members} />
+                : <TaskRow key={t.cle} t={t.modele} members={members} onToggle={onToggle} who leaving={leaving?.has(t.modele.id)} />)}</ul>}
               <QuickAdd onAdd={(text) => onAddTask(a, text)} />
             </>
           )}

@@ -217,7 +217,8 @@ export type Action = { id: number; emoji: string | null; titre: string; date_act
 /** Le dernier jour d'une action : elle n'est « en retard » ou « passée » qu'après lui (actions sur plusieurs jours). */
 export const dernierJourDe = (action: Pick<Action, 'date_action' | 'date_fin'>) => action.date_fin ?? action.date_action;
 
-export type Tache = { id: number; action_id: number; libelle: string; responsable: string | null; echeance: string | null; statut: (typeof TACHE_STATUTS)[number]; priorite: (typeof PRIORITES)[number] };
+/** groupe : les lignes d'une même tâche confiée à plusieurs personnes (supabase/taches_a_plusieurs.sql). */
+export type Tache = { id: number; action_id: number; libelle: string; responsable: string | null; echeance: string | null; statut: (typeof TACHE_STATUTS)[number]; priorite: (typeof PRIORITES)[number]; groupe?: string | null };
 export type BureauMember = { id: string; prenom: string | null; nom: string | null; is_bureau: boolean; fonction?: string | null };
 
 /** Les fonctions au bureau, par identifiant de membre (supabase/fonction_bureau.sql). */
@@ -231,7 +232,7 @@ export async function chargerFonctions(): Promise<Map<string, string>> {
 export async function loadBureau() {
   const [actions, taches, members, fonctions] = await Promise.all([
     supabase.from('actions').select('id, emoji, titre, date_action, date_fin, referent, statut, budget').order('date_action'),
-    supabase.from('taches').select('id, action_id, libelle, responsable, echeance, statut, priorite'),
+    supabase.from('taches').select('id, action_id, libelle, responsable, echeance, statut, priorite, groupe'),
     supabase.rpc('bureau_members'),
     chargerFonctions(),
   ]);
