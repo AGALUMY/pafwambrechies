@@ -25,7 +25,7 @@ export function FenetreDeRelance({ relance, messagePropose, estOuvert, onFermer,
   useEffect(() => { relance.apercu().then(setApercu); }, []);
   const total = apercu ? apercu.nb_notifications + apercu.nb_emails : null;
   async function envoyer() {
-    if (await relance.envoyer(message)) onEnvoyee();
+    if (await relance.envoyer(message, apercu?.nb_emails ?? 0)) onEnvoyee();
   }
   return (
     <Drawer title="Prévenir les membres" subtitle="Les membres pas encore inscrits sur cette action" onClose={onFermer}

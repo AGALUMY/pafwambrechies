@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { cancelSending, finishSending, startSending } from '../Compose';
 import { texteDeLEssai, type Relance } from '../creneaux';
 import { supabase, toast } from '../lib';
 
@@ -47,9 +48,15 @@ export function useRelance(actionId: number) {
   }
 
   /** Envoie la relance ; rend vrai si elle est partie. */
-  async function envoyer(message: string): Promise<boolean> {
+  /**
+   * Envoie la relance, avec la même animation d'enveloppe qu'« Envoyer un message » quand des
+   * e-mails partent (prevus : le nombre annoncé par l'aperçu, pour l'enveloppe qui attend).
+   */
+  async function envoyer(message: string, emailsPrevus = 0): Promise<boolean> {
+    if (emailsPrevus) startSending(emailsPrevus);
     const parti = await expedier(message, false);
-    if (!parti) return false;
+    if (!parti) { cancelSending(); return false; }
+    if (emailsPrevus) { if (parti.nb_emails) finishSending(parti.nb_emails); else cancelSending(); }
     const total = parti.nb_notifications + parti.nb_emails;
     toast(`${total} personne${total > 1 ? 's' : ''} prévenue${total > 1 ? 's' : ''}`);
     await charger();

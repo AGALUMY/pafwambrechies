@@ -4,7 +4,8 @@
 //  2. ouvre le planning aux membres s'il était encore réservé au bureau ;
 //  3. prévient les membres pas encore inscrits : notification Expo s'ils ont l'app, e-mail sinon
 //     (Resend, au nom de l'association), ainsi que les adhérents invités sans compte ;
-//  4. note la relance dans relances_planning (supabase/relances_planning.sql).
+//  4. note la relance dans relances_planning (supabase/relances_planning.sql) et ses e-mails dans
+//     l'historique d'« Envoyer un message » (envois, envoi_destinataires : supabase/envois.sql).
 // Une notification touchée ouvre le planning dans l'app (data.planning_action).
 // Secrets déjà en place : EXPO_ACCESS_TOKEN, RESEND_API_KEY, MAIL_DOMAIN.
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -105,21 +106,50 @@ async function envoyerLesEmails(sb: SupabaseClient, d: Demande, action: Action, 
   const nom = reglage("tenant_name") || association?.name || "Votre association";
   const contact = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(reglage("contact_email")) ? reglage("contact_email") : null;
   const texte = `${texteDeLEmail(d.message)}\n\n—\n${contact ? nom : `${nom} · Merci de ne pas répondre directement à cet e-mail.`}`;
-  let envoyes = 0;
-  for (let i = 0; i < Math.min(emails.length, MAX_EMAILS); i += LOT) {
-    const lot = emails.slice(i, Math.min(i + LOT, MAX_EMAILS));
+  const sujet = marquerLEssai(sujetDeLaRelance(action.titre), d.essai);
+  const vises = emails.slice(0, MAX_EMAILS);
+  const echecs = new Set<string>();
+  const references = new Map<string, string>();
+  for (let i = 0; i < vises.length; i += LOT) {
+    const lot = vises.slice(i, i + LOT);
     const res = await fetch("https://api.resend.com/emails/batch", {
       method: "POST",
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify(lot.map((email) => ({
         from: expediteurDe(nom, association?.slug ?? ""), to: [email], ...(contact ? { reply_to: contact } : {}),
-        subject: marquerLEssai(sujetDeLaRelance(action.titre), d.essai), text: texte, html: htmlDuTexte(texte),
+        subject: sujet, text: texte, html: htmlDuTexte(texte),
       }))),
     });
-    if (res.ok) envoyes += lot.length;
-    else console.error("[relancer-planning] Resend", res.status, await res.text());
+    if (!res.ok) {
+      console.error("[relancer-planning] Resend", res.status, await res.text());
+      lot.forEach((email) => echecs.add(email));
+      continue;
+    }
+    const json = await res.json().catch(() => ({})) as { data?: { id?: string }[] };
+    json.data?.forEach((retour, rang) => { if (retour?.id) references.set(lot[rang], retour.id); });
   }
-  return envoyes;
+  // Un essai (envoyé à soi-même) n'a pas sa place dans l'historique de l'association.
+  if (!d.essai) await noterDansLHistorique(sb, d, sujet, texte, vises, echecs, references);
+  return vises.length - echecs.size;
+}
+
+/**
+ * Les e-mails de la relance entrent dans l'historique d'« Envoyer un message », comme ceux écrits
+ * à la main : qui les a reçus, échecs, et ouvertures (suivies grâce à la référence Resend).
+ * Au mieux : un souci d'historique ne doit pas cacher un e-mail bien parti.
+ */
+async function noterDansLHistorique(sb: SupabaseClient, d: Demande, sujet: string, corps: string, emails: string[], echecs: Set<string>, references: Map<string, string>) {
+  const { data: membres } = await sb.from("profiles").select("id, email").eq("tenant_id", d.tenantId).in("email", emails);
+  const membreDe = new Map((membres ?? []).map((m) => [String(m.email).toLowerCase(), m.id as string]));
+  const { data: envoi, error } = await sb.from("envois")
+    .insert({ tenant_id: d.tenantId, envoye_par: d.moi, sujet, corps, nb: emails.length - echecs.size })
+    .select("id").single();
+  if (error || !envoi) return console.error("[relancer-planning] historique", error);
+  const { error: erreurLignes } = await sb.from("envoi_destinataires").insert(emails.map((email) => ({
+    envoi_id: envoi.id, tenant_id: d.tenantId, email, user_id: membreDe.get(email.toLowerCase()) ?? null,
+    statut: echecs.has(email) ? "echec" : "envoye", resend_id: references.get(email) ?? null,
+  })));
+  if (erreurLignes) console.error("[relancer-planning] historique destinataires", erreurLignes);
 }
 
 Deno.serve(async (req) => {
