@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  besoinDuCreneau, billetsDeLaPersonne, creneauxDuPlanning, estRecente, quandEstCe, texteDeLEssai, messageDeRelance, resumeDesTrous, trousDuPlanning, bilanDesPlaces, changerLeBesoin, changerLesBesoins, estDejaPrisALHeure, etatDuCreneau, etatPourLeBureau, libelleDeLEtat, libelleDeTranche, tranchesDeLaJournee,
+  besoinDuCreneau, regrouperLesBillets, billetsDeLaPersonne, creneauxDuPlanning, estRecente, quandEstCe, texteDeLEssai, messageDeRelance, resumeDesTrous, trousDuPlanning, bilanDesPlaces, changerLeBesoin, changerLesBesoins, estDejaPrisALHeure, etatDuCreneau, etatPourLeBureau, libelleDeLEtat, libelleDeTranche, tranchesDeLaJournee,
 } from './creneaux';
 
 const cafe = { id: 1, nom: 'Café', personnes: 2, besoins_par_creneau: { '10:00': 0 }, ordre: 0 };
@@ -116,5 +116,22 @@ describe('préparer plus vite', () => {
     const buvette = { personnes: 2, besoins_par_creneau: { '10:00': 0 } };
     expect(changerLesBesoins(buvette, ['10:00', '12:00'], 3)).toEqual({ '10:00': 3, '12:00': 3 });
     expect(changerLesBesoins(buvette, ['10:00', '12:00'], 2)).toEqual({});
+  });
+});
+
+describe('regrouperLesBillets', () => {
+  const billet = (id: number, pole_id: number, debut: string, nomDuPole: string, avec: string[] = []) =>
+    ({ inscrit: { id, pole_id, debut, membre: 'moi', nom: 'Moi' }, nomDuPole, avec });
+  it('réunit les créneaux qui se suivent sur un même pôle', () => {
+    const groupes = regrouperLesBillets([
+      billet(1, 1, '09:00', 'Accueil'),
+      billet(2, 2, '11:00', 'Midi', ['Léa']), billet(3, 2, '13:00', 'Midi', ['Paul']),
+      billet(4, 3, '15:00', 'Tombola'), billet(5, 3, '16:30', 'Tombola'),
+    ], (pole) => (pole === 3 ? 90 : 120));
+    expect(groupes.map((g) => `${g.nomDuPole} ${g.debut}-${g.fin} ${g.inscrits.length} ${g.avec.join('+')}`))
+      .toEqual(['Accueil 09:00-11:00 1 ', 'Midi 11:00-15:00 2 Léa+Paul', 'Tombola 15:00-18:00 2 ']);
+  });
+  it('garde à part deux créneaux du même pôle séparés par un trou', () => {
+    expect(regrouperLesBillets([billet(1, 1, '09:00', 'Accueil'), billet(2, 1, '13:00', 'Accueil')], () => 120)).toHaveLength(2);
   });
 });

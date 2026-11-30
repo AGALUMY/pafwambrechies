@@ -8,7 +8,8 @@ export type ModeleAction = { cle: string; emoji: string; titre: string; resume: 
 
 export type TacheBrouillon = { libelle: string; echeance: string; priorite: Priorite };
 /** Une action pas encore enregistrée : ce que la fiche affiche avant « Créer l'action ». */
-export type BrouillonAction = { emoji: string; titre: string; date_action: string; taches: TacheBrouillon[] };
+/** evenementId : l'événement de l'agenda que l'action prépare, relié dès sa création. */
+export type BrouillonAction = { emoji: string; titre: string; date_action: string; taches: TacheBrouillon[]; evenementId?: number };
 
 export const MODELES: ModeleAction[] = [
   {

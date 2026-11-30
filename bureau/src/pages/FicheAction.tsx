@@ -7,6 +7,7 @@ import { Drawer } from '../Drawer';
 import { Icon } from '../Icon';
 import { ACTION_STATUTS, nameOf, type Action, type BureauMember, type Tache } from '../lib';
 import type { BrouillonAction } from '../modeles-actions';
+import { EvenementDeLAction } from './EvenementDeLAction';
 import { PlanningDeLAction } from './PlanningDeLAction';
 import { TONE } from './PilotageViews';
 import { TachesDeLAction } from './TachesDeLAction';
@@ -39,6 +40,7 @@ export function FicheAction({ action, depart, taches, members, profile, onClose,
       {id
         ? <TachesDeLAction fiche={fiche} taches={taches} members={members} moi={profile.id} />
         : <TachesDuModele nombre={fiche.tachesPrevues.length} />}
+      {id && <EvenementDeLAction fiche={fiche} />}
       {id && <PlanningDeLAction actionId={id} />}
       {id && (
         <section className="drawer-section">

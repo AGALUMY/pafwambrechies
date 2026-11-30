@@ -200,3 +200,28 @@ export function quandEstCe(iso: string, maintenant = new Date()): string {
   if (jour(date) === jour(hier)) return `hier à ${heure}`;
   return `le ${date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })} à ${heure}`;
 }
+
+/** Plusieurs créneaux qui se suivent sur le même pôle, réunis : « Midi, relais déjeuner · 11 h – 15 h ». */
+export type BilletRegroupe<T> = { poleId: number; nomDuPole: string; debut: string; fin: string; inscrits: T[]; avec: string[] };
+
+/**
+ * Réunit les créneaux d'une personne qui se suivent sans trou sur un même pôle, pour ne pas
+ * afficher cinq billets quand on tient le même poste tout l'après-midi.
+ */
+export function regrouperLesBillets<T extends InscritDuPlanning>(
+  billets: { inscrit: T; nomDuPole: string; avec: string[] }[], dureeDe: (poleId: number) => number,
+): BilletRegroupe<T>[] {
+  const groupes: BilletRegroupe<T>[] = [];
+  for (const { inscrit, nomDuPole, avec } of billets) {
+    const fin = heureDe(minutesDe(inscrit.debut) + dureeDe(inscrit.pole_id));
+    const dernier = groupes.at(-1);
+    if (dernier && dernier.poleId === inscrit.pole_id && minutesDe(dernier.fin) === minutesDe(inscrit.debut)) {
+      dernier.fin = fin;
+      dernier.inscrits.push(inscrit);
+      dernier.avec = [...new Set([...dernier.avec, ...avec])];
+    } else {
+      groupes.push({ poleId: inscrit.pole_id, nomDuPole, debut: inscrit.debut, fin, inscrits: [inscrit], avec });
+    }
+  }
+  return groupes;
+}

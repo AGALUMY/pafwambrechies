@@ -12,26 +12,37 @@ type Reponse = 'present' | 'absent' | 'indecis';
 /** Pour un événement sur plusieurs jours, le présent peut préciser ses jours et laisser un mot. */
 type SaReponse = { reponse: Reponse; jours: string[] | null; precision: string | null };
 type Member = { id: string | null; prenom: string | null; nom: string | null; email: string | null };
+/** Une action du Pilotage, pour relier un événement à celle qui le prépare (supabase/action_evenement.sql). */
+type ActionDuBureau = { id: number; titre: string; emoji: string | null; date_action: string; date_fin: string | null; evenement_id: number | null };
 
 export async function chargerEvenements() {
-  const [ev, rep, members] = await Promise.all([
+  const [ev, rep, members, actions] = await Promise.all([
     supabase.from('evenements').select('id, titre, date, date_fin, heure, lieu, description, participation').order('date').order('heure'),
     supabase.from('evenement_reponses').select('evenement_id, user_id, reponse, jours, precision'),
     loadMembers(),
+    supabase.from('actions').select('id, titre, emoji, date_action, date_fin, evenement_id'),
   ]);
   if (ev.error) throw ev.error;
   if (rep.error) throw rep.error;
+  if (actions.error) throw actions.error;
   const answers: Record<number, Record<string, SaReponse>> = {};
   for (const { evenement_id, user_id, ...reponse } of rep.data as ({ evenement_id: number; user_id: string } & SaReponse)[]) (answers[evenement_id] ??= {})[user_id] = reponse;
-  return { events: ev.data as Ev[], answers, members: members.filter((m) => m.inscrit) };
+  return { events: ev.data as Ev[], answers, members: members.filter((m) => m.inscrit), actions: actions.data as ActionDuBureau[] };
 }
 
 export function Evenements({ profile }: PageProps) {
   const [past, setPast] = useState(false);
   // #evenements?id=12 ouvre directement l'événement (liens de la vue d'ensemble et du Pilotage).
-  const [open, setOpen] = useState<number | 'new' | null>(() => Number(hashParam('id')) || null);
+  const [open, setOpen] = useState<number | 'new' | null>(() => Number(hashParam('id')) || (hashParam('depuis_action') ? 'new' : null));
+  // #evenements?depuis_action=12 : « Créer l'événement » depuis la fiche d'une action, formulaire prérempli.
+  const [depuisAction, setDepuisAction] = useState(() => Number(hashParam('depuis_action')) || null);
   useEffect(() => {
-    const on = () => { const id = Number(hashParam('id')); if (id) setOpen(id); };
+    const on = () => {
+      const id = Number(hashParam('id'));
+      const action = Number(hashParam('depuis_action'));
+      if (id) setOpen(id);
+      if (action) { setDepuisAction(action); setOpen('new'); }
+    };
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, []);
@@ -40,7 +51,10 @@ export function Evenements({ profile }: PageProps) {
 
   if (data.loading && !data.data) return <div className="card"><Skeleton lines={5} /></div>;
   if (data.error) return <p className="error">{data.error}</p>;
-  const { events, answers, members } = data.data!;
+  const { events, answers, members, actions } = data.data!;
+  const actionDe = (evenement: Ev) => actions.find((a) => a.evenement_id === evenement.id) ?? null;
+  const actionDOrigine = open === 'new' && depuisAction ? actions.find((a) => a.id === depuisAction) ?? null : null;
+  const fermer = () => { setOpen(null); setDepuisAction(null); if (location.hash.includes('?')) history.replaceState(null, '', '#evenements'); };
   const list = events.filter((e) => estPasse(e) === past);
   if (past) list.reverse();
   const current = open === 'new' ? null : open === null ? undefined : events.find((e) => e.id === open) ?? undefined;
@@ -58,15 +72,15 @@ export function Evenements({ profile }: PageProps) {
         <Empty icon="calendar" title={past ? 'Aucun événement passé' : 'Aucun événement à venir'} hint="Les adhérents le verront dans l’agenda de l’application."
           action={!past ? <button className="primary" onClick={() => setOpen('new')}><Icon name="plus" size={15} /> Créer un événement</button> : undefined} />
       )}
-      {list.map((e) => <EventCard key={e.id} e={e} answers={answers[e.id] ?? {}} members={members} onEdit={() => setOpen(e.id)} />)}
+      {list.map((e) => <EventCard key={e.id} e={e} action={actionDe(e)} answers={answers[e.id] ?? {}} members={members} onEdit={() => setOpen(e.id)} />)}
       {open !== null && current !== undefined && (
-        <EventDrawer e={current} tenant={profile.tenant_id} onClose={() => setOpen(null)} onChanged={data.reload} />
+        <EventDrawer e={current} depuisAction={actionDOrigine} tenant={profile.tenant_id} onClose={fermer} onChanged={data.reload} />
       )}
     </>
   );
 }
 
-function EventCard({ e, answers, members, onEdit }: { e: Ev; answers: Record<string, SaReponse>; members: Member[]; onEdit: () => void }) {
+function EventCard({ e, action, answers, members, onEdit }: { e: Ev; action: ActionDuBureau | null; answers: Record<string, SaReponse>; members: Member[]; onEdit: () => void }) {
   const [openCol, setOpenCol] = useState<'present' | 'absent' | 'silence' | null>(null);
   const [compose, setCompose] = useState(false);
   const groups = {
@@ -96,7 +110,9 @@ function EventCard({ e, answers, members, onEdit }: { e: Ev; answers: Record<str
           {e.participation && !estPasse(e) && silent.length > 0 && (
             <button onClick={() => setCompose(true)}><Icon name="mail" size={15} /> Relancer les {silent.length} silencieux</button>
           )}
-          {!estPasse(e) && <a className="button" href={`#pilotage?preparer=${e.id}`} title="Créer dans le Pilotage l’action et sa liste de tâches"><Icon name="tasks" size={15} /> Préparer cet événement</a>}
+          {action
+            ? <a className="button" href={`#pilotage?action=${action.id}`} title="L’action du Pilotage qui prépare cet événement"><Icon name="tasks" size={15} /> {action.emoji ? `${action.emoji} ` : ''}Action : {action.titre}</a>
+            : !estPasse(e) && <a className="button" href={`#pilotage?preparer=${e.id}`} title="Créer dans le Pilotage l’action et sa liste de tâches"><Icon name="tasks" size={15} /> Préparer cet événement</a>}
           <button className="icon-btn" onClick={onEdit} aria-label="Modifier" title="Modifier"><Icon name="edit" /></button>
         </div>
       </div>
@@ -152,10 +168,19 @@ function DetailDeLaPresence({ reponse }: { reponse: SaReponse }) {
 const splitHeure = (h: string | null) => { const [debut = '', fin = ''] = (h ?? '').match(/\d{1,2}:\d{2}/g) ?? []; return { debut, fin }; };
 const joinHeure = (debut: string, fin: string) => (debut && fin ? `${debut} – ${fin}` : debut || fin || null);
 
-function EventDrawer({ e, tenant, onClose, onChanged }: { e: Ev | null; tenant: string; onClose: () => void; onChanged: () => void }) {
+type PropsDuFormulaire = { e: Ev | null; depuisAction: ActionDuBureau | null; tenant: string; onClose: () => void; onChanged: () => void };
+
+/** Crée l'événement ; s'il vient de la fiche d'une action, il lui est aussitôt relié. */
+async function creerEtRelier(ligne: Record<string, unknown>, action: ActionDuBureau | null) {
+  const creation = await supabase.from('evenements').insert(ligne).select('id').single();
+  if (creation.error || !action) return creation;
+  return supabase.from('actions').update({ evenement_id: (creation.data as { id: number }).id }).eq('id', action.id);
+}
+
+function EventDrawer({ e, depuisAction, tenant, onClose, onChanged }: PropsDuFormulaire) {
   const h = splitHeure(e?.heure ?? null);
   const [f, setF] = useState({
-    titre: e?.titre ?? '', date: e?.date ?? today(), date_fin: e?.date_fin ?? '', debut: e ? h.debut : '19:00', fin: e ? h.fin : '', lieu: e?.lieu ?? '',
+    titre: e?.titre ?? depuisAction?.titre ?? '', date: e?.date ?? depuisAction?.date_action ?? today(), date_fin: e?.date_fin ?? depuisAction?.date_fin ?? '', debut: e ? h.debut : '19:00', fin: e ? h.fin : '', lieu: e?.lieu ?? '',
     description: e?.description ?? '', participation: e?.participation ?? true,
   });
   const [busy, setBusy] = useState(false);
@@ -168,7 +193,7 @@ function EventDrawer({ e, tenant, onClose, onChanged }: { e: Ev | null; tenant: 
     const row = { titre: f.titre.trim(), date: f.date, date_fin: f.date_fin || null, heure: joinHeure(f.debut, f.fin), lieu: f.lieu.trim() || null, description: f.description.trim() || null, participation: f.participation };
     const { error } = e
       ? await supabase.from('evenements').update(row).eq('id', e.id)
-      : await supabase.from('evenements').insert({ ...row, tenant_id: tenant });
+      : await creerEtRelier({ ...row, tenant_id: tenant }, depuisAction);
     setBusy(false);
     if (error) return toast(error.message, 'error');
     toast(e ? 'Événement modifié' : 'Événement créé');

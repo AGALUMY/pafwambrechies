@@ -667,3 +667,8 @@ input.tache-prevue { padding: 6px 10px; font-size: 13.5px; }
 .personnes-de-tache, .pour-qui { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
 .personnes-de-tache .chip, .pour-qui .chip { min-height: 36px; display: inline-flex; align-items: center; gap: 4px; }
 .trace-tache { display: grid; gap: 2px; margin-top: 4px; font-size: 11.5px; color: var(--muted); }
+/* La fiche d'une action : l'événement de l'agenda qu'elle prépare. */
+.evenement-relie { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.evenement-a-relier { display: grid; gap: 10px; }
+.evenement-a-relier p { margin: 0; }
+.evenement-a-relier select { min-height: 44px; }

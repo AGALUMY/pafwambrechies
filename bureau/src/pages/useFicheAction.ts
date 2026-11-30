@@ -16,15 +16,20 @@ import {
 const DELAI_ENREGISTREMENT_MS = 700;
 
 /** date_fin vide : l'action tient en un jour. */
-export type ChampsAction = { emoji: string; titre: string; date_action: string; date_fin: string; referent: string; statut: Action['statut']; budget: string };
+/** evenement_id : l'événement de l'agenda relié à l'action (supabase/action_evenement.sql), ou null. */
+export type ChampsAction = { emoji: string; titre: string; date_action: string; date_fin: string; referent: string; statut: Action['statut']; budget: string; evenement_id: number | null };
 /** responsables : une ou plusieurs personnes (une tâche que chacun doit faire), ou aucune. */
 export type NouvelleTache = { libelle: string; responsables: string[]; echeance: string; priorite: Priorite };
 
 const valeursAEnregistrer = (f: ChampsAction) => ({
   emoji: f.emoji.trim() || null, titre: f.titre.trim(), date_action: f.date_action,
   date_fin: f.date_fin && f.date_fin > f.date_action ? f.date_fin : null,
-  referent: f.referent || null, statut: f.statut, budget: f.budget ? Number(f.budget) : null,
+  referent: f.referent || null, statut: f.statut, budget: f.budget ? Number(f.budget) : null, evenement_id: f.evenement_id,
 });
+
+/** Le message de la base quand l'événement choisi est déjà relié à une autre action, dit en clair. */
+const messageDErreur = (erreur: { code?: string; message: string }) =>
+  erreur.code === '23505' && erreur.message.includes('evenement') ? 'Cet événement est déjà relié à une autre action.' : erreur.message;
 
 /**
  * Une action qui a déjà un planning suit son dernier jour : les jours manquants s'ajoutent en
@@ -112,6 +117,7 @@ export function useFicheAction({ action, depart, moi, tenant, onChanged, onClose
   const [champs, setChamps] = useState<ChampsAction>({
     emoji: action?.emoji ?? depart?.emoji ?? '', titre: action?.titre ?? depart?.titre ?? '',
     date_action: action?.date_action ?? depart?.date_action ?? today(), date_fin: action?.date_fin ?? '',
+    evenement_id: action?.evenement_id ?? depart?.evenementId ?? null,
     referent: action?.referent ?? moi, statut: action?.statut ?? 'À faire', budget: action?.budget?.toString() ?? '',
   });
   const [tachesPrevues, setTachesPrevues] = useState<TacheBrouillon[]>(depart?.taches ?? []);
@@ -125,7 +131,10 @@ export function useFicheAction({ action, depart, moi, tenant, onChanged, onClose
     if (!id || !derniersChamps.current.titre.trim()) return;
     const valeurs = valeursAEnregistrer(derniersChamps.current);
     const { error } = await supabase.from('actions').update(valeurs).eq('id', id);
-    if (error) return toast(error.message, 'error');
+    if (error) {
+      if (error.code === '23505') setChamps((avant) => ({ ...avant, evenement_id: action?.evenement_id ?? null }));
+      return toast(messageDErreur(error), 'error');
+    }
     const finGardee = await alignerLePlanningSurLaPeriode(id, valeurs.date_fin ?? valeurs.date_action);
     if (finGardee) setChamps((avant) => ({ ...avant, date_fin: finGardee }));
     setEtat('enregistre');
