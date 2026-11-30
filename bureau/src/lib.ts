@@ -213,7 +213,7 @@ export function addOneYear(iso: string) {
 export const ACTION_STATUTS = ['À faire', 'En cours', 'Bloqué', 'Terminé'] as const;
 export const TACHE_STATUTS = ['À faire', 'En cours', 'Terminé'] as const;
 export const PRIORITES = ['Haute', 'Moyenne', 'Basse'] as const;
-export type Action = { id: number; emoji: string | null; titre: string; date_action: string; date_fin?: string | null; referent: string | null; statut: (typeof ACTION_STATUTS)[number]; budget: number | null };
+export type Action = { id: number; emoji: string | null; titre: string; date_action: string; date_fin?: string | null; evenement_id?: number | null; referent: string | null; statut: (typeof ACTION_STATUTS)[number]; budget: number | null };
 /** Le dernier jour d'une action : elle n'est « en retard » ou « passée » qu'après lui (actions sur plusieurs jours). */
 export const dernierJourDe = (action: Pick<Action, 'date_action' | 'date_fin'>) => action.date_fin ?? action.date_action;
 
@@ -233,7 +233,7 @@ export async function chargerFonctions(): Promise<Map<string, string>> {
 
 export async function loadBureau() {
   const [actions, taches, members, fonctions] = await Promise.all([
-    supabase.from('actions').select('id, emoji, titre, date_action, date_fin, referent, statut, budget').order('date_action'),
+    supabase.from('actions').select('id, emoji, titre, date_action, date_fin, referent, statut, budget, evenement_id').order('date_action'),
     supabase.from('taches').select('id, action_id, libelle, responsable, echeance, statut, priorite, groupe, statut_change_par, statut_change_le'),
     supabase.rpc('bureau_members'),
     chargerFonctions(),

@@ -30,7 +30,7 @@ export function useOuvertureDeFiche(evenements: CalEvent[] | undefined) {
     const evenement = evenements.find((e) => e.id === evenementAPreparer);
     setEvenementAPreparer(null);
     if (!evenement) return;
-    setDepart(brouillonPourEvenement(evenement, today()));
+    setDepart({ ...brouillonPourEvenement(evenement, today()), evenementId: evenement.id });
     setOuverte('new');
   }, [evenementAPreparer, evenements]);
 
