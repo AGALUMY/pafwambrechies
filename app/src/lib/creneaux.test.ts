@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  besoinDuCreneau, billetsDeLaPersonne, creneauxDuPlanning, estRecente, quandEstCe, texteDeLEssai, messageDeRelance, resumeDesTrous, trousDuPlanning, bilanDesPlaces, changerLeBesoin, changerLesBesoins, estDejaPrisALHeure, etatDuCreneau, etatPourLeBureau, libelleDeLEtat, libelleDeTranche, tranchesDeLaJournee,
+  creneauxDesPoles, trousDesPoles, besoinDuCreneau, billetsDeLaPersonne, creneauxDuPlanning, estRecente, quandEstCe, texteDeLEssai, messageDeRelance, resumeDesTrous, trousDuPlanning, bilanDesPlaces, changerLeBesoin, changerLesBesoins, estDejaPrisALHeure, etatDuCreneau, etatPourLeBureau, libelleDeLEtat, libelleDeTranche, tranchesDeLaJournee,
 } from './creneaux';
 
 const cafe = { id: 1, nom: 'Café', personnes: 2, besoins_par_creneau: { '10:00': 0 }, ordre: 0 };
@@ -116,5 +116,18 @@ describe('préparer plus vite', () => {
     const buvette = { personnes: 2, besoins_par_creneau: { '10:00': 0 } };
     expect(changerLesBesoins(buvette, ['10:00', '12:00'], 3)).toEqual({ '10:00': 3, '12:00': 3 });
     expect(changerLesBesoins(buvette, ['10:00', '12:00'], 2)).toEqual({});
+  });
+});
+
+describe('pôles avec leurs propres horaires', () => {
+  const stand = { id: 1, nom: 'Stand', personnes: 2, besoins_par_creneau: {}, ordre: 0, horaires: { debut: '10:00', fin: '14:00', dureeMinutes: 120 } };
+  const inauguration = { id: 2, nom: 'Inauguration', personnes: 1, besoins_par_creneau: {}, ordre: 1, horaires: { debut: '18:30', fin: '19:30', dureeMinutes: 30 } };
+  const inscrits = [{ id: 1, pole_id: 1, debut: '10:00', membre: 'moi', nom: 'Moi' }];
+  it('découpe chaque pôle selon ses horaires', () => {
+    expect(creneauxDesPoles([stand, inauguration], inscrits).map((c) => `${c.pole.nom} ${c.heure} ${c.manque}`))
+      .toEqual(['Stand 10:00 1', 'Stand 12:00 2', 'Inauguration 18:30 1', 'Inauguration 19:00 1']);
+  });
+  it('range les trous du plus urgent au moins urgent', () => {
+    expect(trousDesPoles([stand, inauguration], inscrits).map((c) => `${c.pole.nom} ${c.heure}`)[0]).toBe('Stand 12:00');
   });
 });

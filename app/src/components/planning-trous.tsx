@@ -60,7 +60,6 @@ type PropsDeListe = { actionId: number; trous: Trou[]; planning: Planning; moi: 
 /** Ce qui manque : une ligne par créneau à compléter, la plus urgente en premier, avec « Je viens ». */
 export function ListeDesTrous({ actionId, trous, planning, moi, modifier }: PropsDeListe) {
   if (!trous.length) return <Text tone="secondary" style={styles.vide}>Il ne manque personne.</Text>;
-  const duree = planning.horaires?.dureeMinutes ?? 60;
   return (
     <ListSection>
       {trous.map((trou) => {
@@ -68,12 +67,12 @@ export function ListeDesTrous({ actionId, trous, planning, moi, modifier }: Prop
         return (
           <ListRow
             key={`${trou.pole.id}-${trou.heure}`}
-            title={`${trou.pole.nom} · ${libelleDeTranche(trou.heure, duree)}`}
-            subtitle={`${trou.manque} place${trou.manque > 1 ? 's' : ''} libre${trou.manque > 1 ? 's' : ''} · ${trou.presents.length ? `avec ${trou.presents.join(', ')}` : 'personne pour l’instant'}`}
+            title={`${trou.pole.nom} · ${libelleDeTranche(trou.heure, trou.pole.horaires?.dureeMinutes ?? planning.horaires?.dureeMinutes ?? 60)}`}
+            subtitle={`${trou.manque ? `${trou.manque} place${trou.manque > 1 ? 's' : ''} libre${trou.manque > 1 ? 's' : ''}` : 'Complet'} · ${trou.presents.length ? `avec ${trou.presents.join(', ')}` : 'personne pour l’instant'}`}
             accessibilityHint="Ouvre le créneau pour ajouter quelqu’un ou changer le nombre de places"
             onPress={() => router.push({ pathname: '/plus/bureau/creneau', params: { action: String(actionId), pole: String(trou.pole.id), heure: trou.heure } })}
             right={
-              dejaPris
+              !trou.manque ? undefined : dejaPris
                 ? <Badge label={trou.estMoi ? 'Vous y êtes' : 'Vous êtes ailleurs'} />
                 : <Button compact title="Je viens" variant="secondary" onPress={() => modifier({ type: 'je-viens', pole: trou.pole, heure: trou.heure, moi })} />
             }

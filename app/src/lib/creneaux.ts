@@ -4,7 +4,8 @@
 // d'une case. Les heures s'écrivent toujours « HH:MM », comme la base les renvoie.
 
 export type Horaires = { debut: string; fin: string; dureeMinutes: number };
-export type Pole = { id: number; nom: string; personnes: number; besoins_par_creneau: Record<string, number>; ordre: number };
+/** horaires et jour : ceux du pôle, chaque pôle ayant les siens (supabase/creneaux_poles_par_jour.sql). */
+export type Pole = { id: number; nom: string; personnes: number; besoins_par_creneau: Record<string, number>; ordre: number; horaires?: Horaires; jour?: string };
 export type EtatDuCreneau = 'vous' | 'libre' | 'derniere' | 'complet' | 'ferme';
 
 export const DUREES_DE_TRANCHE = [30, 60, 90, 120, 180, 240] as const;
@@ -169,7 +170,7 @@ export function messageDeRelance(titre: string, quand: string, trous: Trou[], du
   const { manque, poleLePlusEnManque } = resumeDesTrous(trous);
   if (!manque) return `${titre} ${quand} : tous les créneaux sont pris, merci à tous !`;
   const plusUrgent = poleLePlusEnManque ? trous.find((t) => t.pole.nom === poleLePlusEnManque) : trous[0];
-  const ou = poleLePlusEnManque && plusUrgent ? `, surtout au pôle ${poleLePlusEnManque} (${libelleDeTranche(plusUrgent.heure, dureeMinutes)})` : '';
+  const ou = poleLePlusEnManque && plusUrgent ? `, surtout au pôle ${poleLePlusEnManque} (${libelleDeTranche(plusUrgent.heure, plusUrgent.pole.horaires?.dureeMinutes ?? dureeMinutes)})` : '';
   return `${titre} ${quand} : il manque ${manque} personne${manque > 1 ? 's' : ''}${ou}. Un créneau vous tente ?`;
 }
 
@@ -199,4 +200,16 @@ export function quandEstCe(iso: string, maintenant = new Date()): string {
   if (jour(date) === jour(maintenant)) return `aujourd’hui à ${heure}`;
   if (jour(date) === jour(hier)) return `hier à ${heure}`;
   return `le ${date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })} à ${heure}`;
+}
+
+/** Tous les créneaux de pôles qui ont chacun leurs horaires, pôle par pôle (0 manquant si complet). */
+export function creneauxDesPoles<T extends InscritDuPlanning>(poles: Pole[], inscrits: T[], moi?: string): Trou[] {
+  return poles.flatMap((pole) => (pole.horaires ? creneauxDuPlanning([pole], tranchesDeLaJournee(pole.horaires), inscrits, moi) : []));
+}
+
+/** Les créneaux où il manque du monde, du plus urgent au moins urgent, puis par heure. */
+export function trousDesPoles<T extends InscritDuPlanning>(poles: Pole[], inscrits: T[], moi?: string): Trou[] {
+  return creneauxDesPoles(poles, inscrits, moi)
+    .filter((c) => c.manque > 0)
+    .sort((a, b) => b.manque - a.manque || minutesDe(a.heure) - minutesDe(b.heure));
 }
