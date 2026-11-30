@@ -6,7 +6,7 @@ import { Text } from '@/components/ui/text';
 import { choisirParmi, showMessage } from '@/lib/confirm';
 import { libelleDeTranche } from '@/lib/creneaux';
 import { formatDayLong } from '@/lib/format';
-import type { Billet, PlanningOuvert } from '@/lib/mes-creneaux';
+import { joursDuPlanning, type Billet, type PlanningOuvert } from '@/lib/mes-creneaux';
 import { messageDeRemplacement, placesAReprendre, useRemplacement } from '@/lib/remplacement-creneau';
 
 /**
@@ -15,14 +15,14 @@ import { messageDeRemplacement, placesAReprendre, useRemplacement } from '@/lib/
  */
 export function useGestesDuBillet(planning: PlanningOuvert, libererTout: (billet: Billet) => void) {
   const { chercher, revenir, reprendre } = useRemplacement();
-  const jour = formatDayLong(planning.date).toLowerCase();
-  const partager = (billet: Billet) =>
-    Share.share({ message: messageDeRemplacement(planning, jour, billet.nomDuPole, billet.heure) }).catch(() => showMessage('Partage impossible'));
+  const partager = (billet: Billet) => Share.share({
+    message: messageDeRemplacement(planning, formatDayLong(billet.jour).toLowerCase(), billet.nomDuPole, billet.heure, billet.dureeMinutes),
+  }).catch(() => showMessage('Partage impossible'));
 
   async function nePlusVenir(billet: Billet) {
     const reponse = await choisirParmi({
       title: 'Vous ne pouvez plus venir ?',
-      message: `${billet.nomDuPole}, ${libelleDeTranche(billet.heure, planning.duree_minutes)}. Chercher un remplaçant garde la place à votre nom jusqu’à ce que quelqu’un la reprenne.`,
+      message: `${billet.nomDuPole}, ${libelleDeTranche(billet.heure, billet.dureeMinutes)}. Chercher un remplaçant garde la place à votre nom jusqu’à ce que quelqu’un la reprenne.`,
       choix: [
         { label: 'Chercher un remplaçant', valeur: 'remplacant' },
         { label: 'Libérer ma place tout de suite', valeur: 'liberer', destructive: true },
@@ -52,7 +52,7 @@ export function PlacesAReprendre({ planning, enCours, onReprendre }: { planning:
       <Text variant="footnote" tone="secondary">Ces bénévoles ne peuvent plus venir et cherchent quelqu’un pour les remplacer.</Text>
       {places.map((p) => (
         <Card key={p.inscription} style={styles.carte}>
-          <Text variant="subhead" style={styles.titre}>{p.nomDuPole} · {libelleDeTranche(p.heure, planning.duree_minutes)}</Text>
+          <Text variant="subhead" style={styles.titre}>{joursDuPlanning(planning).length > 1 ? `${formatDayLong(p.jour)} · ` : ''}{p.nomDuPole} · {libelleDeTranche(p.heure, p.dureeMinutes)}</Text>
           <Button title="Je la prends" compact loading={enCours} onPress={() => onReprendre(p.inscription)} />
         </Card>
       ))}

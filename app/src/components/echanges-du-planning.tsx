@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/card';
 import { Text } from '@/components/ui/text';
 import { confirmAction, showMessage } from '@/lib/confirm';
 import { echangesDeLAction, texteDeLEchange, useEchange, useMesEchanges, type Echange } from '@/lib/echanges-creneaux';
-import type { PlanningOuvert } from '@/lib/mes-creneaux';
+import { dureeDuPoleNomme, type PlanningOuvert } from '@/lib/mes-creneaux';
 import { messageDuPlanning } from '@/lib/planning';
 
 /**
@@ -18,7 +18,7 @@ export function EchangesDuPlanning({ planning }: { planning: PlanningOuvert }) {
   if (!echanges.length) return null;
 
   async function accepterLEchange(e: Echange) {
-    const ok = await confirmAction({ title: 'Accepter l’échange ?', message: texteDeLEchange(e, planning.duree_minutes), confirmLabel: 'Échanger' });
+    const ok = await confirmAction({ title: 'Accepter l’échange ?', message: texteDeLEchange(e, (c) => dureeDuPoleNomme(planning, c.pole, c.jour)), confirmLabel: 'Échanger' });
     if (!ok) return;
     accepter.mutate(e.id, {
       onSuccess: () => showMessage('Échange fait', `Votre nouveau créneau : ${e.offert.pole}. Votre billet est à jour.`),
@@ -31,7 +31,7 @@ export function EchangesDuPlanning({ planning }: { planning: PlanningOuvert }) {
       <Text variant="headline">Échanges</Text>
       {echanges.map((e) => (
         <Card key={e.id} style={styles.carte}>
-          <Text variant="subhead">{texteDeLEchange(e, planning.duree_minutes)}</Text>
+          <Text variant="subhead">{texteDeLEchange(e, (c) => dureeDuPoleNomme(planning, c.pole, c.jour))}</Text>
           {e.sens === 'recu' ? (
             <Button title="Accepter l’échange" compact loading={accepter.isPending} onPress={() => accepterLEchange(e)} />
           ) : (

@@ -9,11 +9,14 @@ export function AlertStrip({
   icon,
   title,
   hint,
+  fond,
   onPress,
 }: {
   icon: IconName;
   title: string;
   hint: string;
+  /** La couleur du bandeau : rouge par défaut (à régler), la couleur de l'association pour un appel. */
+  fond?: string;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
@@ -23,7 +26,7 @@ export function AlertStrip({
       accessibilityLabel={title}
       accessibilityHint={hint}
       onPress={onPress}
-      style={({ pressed }) => [styles.strip, { backgroundColor: colors.danger, opacity: pressed ? 0.85 : 1 }]}>
+      style={({ pressed }) => [styles.strip, { backgroundColor: fond ?? colors.danger, opacity: pressed ? 0.85 : 1 }]}>
       <View style={styles.row}>
         <Icon name={icon} size={18} color="#FFFFFF" />
         <Text variant="subhead" style={styles.label} numberOfLines={1}>

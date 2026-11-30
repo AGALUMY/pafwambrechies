@@ -12,12 +12,13 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Text } from '@/components/ui/text';
 import { useEspaceSousOnglets } from '@/hooks/use-espace-sous-onglets';
 import { libelleDeTranche } from '@/lib/creneaux';
-import { formatDayLong } from '@/lib/format';
-import { billetsDuPlanning, casesDuPole, useMonCreneau, usePlanningsOuverts, type PlanningOuvert } from '@/lib/mes-creneaux';
+import { formatDayLong, todayISO } from '@/lib/format';
+import { JoursDuPlanningMembre } from '@/components/jours-du-planning-membre';
+import { billetsDuPlanning, casesDuPole, horairesDuPole, jourAOuvrir, joursDuPlanning, polesDuJour, useMonCreneau, usePlanningsOuverts, type PlanningOuvert } from '@/lib/mes-creneaux';
 import { messageDuPlanning } from '@/lib/planning';
 import { useTheme } from '@/theme';
 
-type Choix = { pole: number; nomDuPole: string; heure: string };
+type Choix = { pole: number; nomDuPole: string; heure: string; dureeMinutes: number };
 
 /** Le planning d'une action ouverte aux membres : toucher un créneau libre, puis « Je prends ce créneau ». */
 export default function CreneauxDeLActionScreen() {
@@ -52,6 +53,8 @@ function ChoixDuCreneau({ planning }: { planning: PlanningOuvert }) {
   const espaceSousOnglets = useEspaceSousOnglets();
   const [choix, setChoix] = useState<Choix | null>(null);
   const [nouvelle, setNouvelle] = useState<number | null>(null);
+  const jours = joursDuPlanning(planning);
+  const [jour, setJour] = useState(() => jourAOuvrir(jours, todayISO()));
   const { prendre, liberer } = useMonCreneau();
   const gestes = useGestesDuBillet(planning, (billet) => liberer.mutate(billet.inscription));
   const erreur = prendre.error ?? liberer.error ?? gestes.erreur;
@@ -77,13 +80,14 @@ function ChoixDuCreneau({ planning }: { planning: PlanningOuvert }) {
     });
   }
 
-  const billets = billetsDuPlanning(planning);
+  const billets = billetsDuPlanning(planning).filter((b) => b.jour === jour);
   return (
     <View style={[styles.ecran, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={styles.contenu}>
-        <Text variant="subhead" tone="secondary">{formatDayLong(planning.date)}</Text>
+        <JoursDuPlanningMembre planning={planning} jours={jours} jourChoisi={jour} onChoisir={(j) => { setJour(j); setChoix(null); }} />
+        <Text variant="subhead" tone="secondary">{formatDayLong(jour)}</Text>
         {billets.map((billet) => (
-          <BilletDeCreneau key={billet.inscription} nomDuPole={billet.nomDuPole} heure={billet.heure} dureeMinutes={planning.duree_minutes}
+          <BilletDeCreneau key={billet.inscription} nomDuPole={billet.nomDuPole} heure={billet.heure} dureeMinutes={billet.dureeMinutes}
             autres={billet.autres} estNouveau={billet.inscription === nouvelle} enCours={liberer.isPending || gestes.enCours}
             onLiberer={() => gestes.nePlusVenir(billet)} remplacantRecherche={billet.remplacantRecherche}
             onPartager={() => gestes.partager(billet)} onRevenir={() => gestes.revenir(billet)}
@@ -92,17 +96,18 @@ function ChoixDuCreneau({ planning }: { planning: PlanningOuvert }) {
         <EchangesDuPlanning planning={planning} />
         <PlacesAReprendre planning={planning} enCours={gestes.enCours} onReprendre={reprendreLaPlace} />
         <Text variant="headline">{billets.length ? 'Donner encore un coup de main' : 'Choisissez votre créneau'}</Text>
-        {planning.poles.map((pole) => {
+        {polesDuJour(planning, jour).map((pole) => {
           const cases = casesDuPole(planning, pole).filter((c) => c.etat !== 'vous');
           if (!cases.length) return null;
+          const horaires = horairesDuPole(pole, planning);
           return (
             <View key={pole.id} style={styles.pole}>
               <Text variant="footnote" tone="secondary" style={styles.nomDuPole}>{pole.nom.toUpperCase()}</Text>
               <View style={styles.pastilles}>
                 {cases.map((c) => (
-                  <PastilleDeCreneau key={c.heure} creneau={c} dureeMinutes={planning.duree_minutes}
+                  <PastilleDeCreneau key={c.heure} creneau={c} dureeMinutes={horaires.dureeMinutes}
                     estChoisi={choix?.pole === pole.id && choix.heure === c.heure}
-                    onChoisir={() => choisir({ pole: pole.id, nomDuPole: pole.nom, heure: c.heure })} />
+                    onChoisir={() => choisir({ pole: pole.id, nomDuPole: pole.nom, heure: c.heure, dureeMinutes: horaires.dureeMinutes })} />
                 ))}
               </View>
             </View>
@@ -111,20 +116,20 @@ function ChoixDuCreneau({ planning }: { planning: PlanningOuvert }) {
       </ScrollView>
       <View style={[styles.pied, { backgroundColor: colors.card, borderTopColor: colors.separator, paddingBottom: espaceSousOnglets }]}>
         {erreur && <Text tone="danger" accessibilityLiveRegion="polite">{messageDuPlanning(erreur)}</Text>}
-        <ActionDuChoix choix={choix} dureeMinutes={planning.duree_minutes} enCours={prendre.isPending} onPrendre={prendreLeCreneau} />
+        <ActionDuChoix choix={choix} enCours={prendre.isPending} onPrendre={prendreLeCreneau} />
       </View>
     </View>
   );
 }
 
-type PropsDAction = { choix: Choix | null; dureeMinutes: number; enCours: boolean; onPrendre: (c: Choix) => void };
+type PropsDAction = { choix: Choix | null; enCours: boolean; onPrendre: (c: Choix) => void };
 
 /** Le bouton du bas suit le créneau touché ; ses propres créneaux se libèrent depuis leur billet. */
-function ActionDuChoix({ choix, dureeMinutes, enCours, onPrendre }: PropsDAction) {
+function ActionDuChoix({ choix, enCours, onPrendre }: PropsDAction) {
   if (!choix) return <Text tone="secondary" style={styles.aide}>Touchez un créneau libre pour vous inscrire.</Text>;
   return (
     <>
-      <Text variant="subhead" style={styles.aide}>{choix.nomDuPole}, {libelleDeTranche(choix.heure, dureeMinutes)}</Text>
+      <Text variant="subhead" style={styles.aide}>{choix.nomDuPole}, {libelleDeTranche(choix.heure, choix.dureeMinutes)}</Text>
       <Button title="Je prends ce créneau" loading={enCours} onPress={() => onPrendre(choix)} />
     </>
   );

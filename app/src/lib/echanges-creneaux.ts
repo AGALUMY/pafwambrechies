@@ -14,21 +14,25 @@ export type Echange = {
   /** propose : c'est le sien ; recu : quelqu'un propose son créneau contre celui de la personne. */
   sens: 'propose' | 'recu';
   inscription_offerte: number;
-  offert: { pole: string; debut: string };
-  vise: { pole: string; debut: string };
+  offert: CreneauDEchange;
+  vise: CreneauDEchange;
   mon_inscription: number | null;
 };
 
+/** Un créneau d'un échange : le pôle (son nom), le jour (sur plusieurs jours) et l'heure. */
+export type CreneauDEchange = { pole: string; jour?: string; debut: string };
+
 const CLE = ['mes-echanges'];
 
-/** « Café, 14 h – 16 h » */
-const creneau = (c: { pole: string; debut: string }, duree: number) => `${c.pole}, ${libelleDeTranche(c.debut, duree)}`;
-
-/** La phrase d'un échange, du point de vue de la personne. */
-export function texteDeLEchange(e: Echange, duree: number): string {
+/**
+ * La phrase d'un échange, du point de vue de la personne. dureeDe donne la durée des créneaux du
+ * pôle concerné : chaque pôle a la sienne (30 min pour l'un, 2 h pour l'autre).
+ */
+export function texteDeLEchange(e: Echange, dureeDe: (c: CreneauDEchange) => number): string {
+  const creneau = (c: CreneauDEchange) => `${c.pole}, ${libelleDeTranche(c.debut, dureeDe(c))}`;
   return e.sens === 'propose'
-    ? `Vous proposez votre créneau (${creneau(e.offert, duree)}) contre ${creneau(e.vise, duree)}.`
-    : `Quelqu’un propose son créneau (${creneau(e.offert, duree)}) contre le vôtre (${creneau(e.vise, duree)}).`;
+    ? `Vous proposez votre créneau (${creneau(e.offert)}) contre ${creneau(e.vise)}.`
+    : `Quelqu’un propose son créneau (${creneau(e.offert)}) contre le vôtre (${creneau(e.vise)}).`;
 }
 
 /** Les échanges d'une action, ceux qu'on reçoit d'abord : ce sont eux qui attendent une réponse. */
@@ -58,8 +62,8 @@ export function useEchange() {
     if (error) throw error;
   };
   const proposer = useMutation({
-    mutationFn: ({ inscription, pole, heure }: { inscription: number; pole: number; heure: string }) =>
-      appeler('proposer_echange')({ p_inscription: inscription, p_pole: pole, p_debut: heure }),
+    mutationFn: ({ inscription, pole, jour, heure }: { inscription: number; pole: number; jour: string; heure: string }) =>
+      appeler('proposer_echange_du_jour')({ p_inscription: inscription, p_pole: pole, p_jour: jour, p_debut: heure }),
     onSettled: relire,
   });
   const annuler = useMutation({ mutationFn: (id: number) => appeler('annuler_echange')({ p_echange: id }), onSettled: relire });
