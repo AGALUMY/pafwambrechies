@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  creneauxDuJour, decalerLaDate, ecartEnJours, jourAOuvrir, joursAAligner, joursEntre, manqueParJour, messageDeRelanceDesJours,
+  creneauxDuJour, decalerLaDate, polesDuJour, ecartEnJours, jourAOuvrir, joursAAligner, joursEntre, manqueParJour, messageDeRelanceDesJours,
   periodeDeLAction, polesARecopier, resumeDeTousLesJours, resumeDuPole, type PoleDuJour,
 } from './jours';
 
@@ -67,5 +67,13 @@ describe('relancer', () => {
   it('nomme le jour le plus en manque', () => {
     expect(messageDeRelanceDesJours('Marché', 'du 12 au 13 déc.', { manque: 6, jourLePlusEnManque: '2026-12-12' }))
       .toBe('Marché du 12 au 13 déc. : il manque 6 personnes, surtout samedi. Un créneau vous tente ?');
+  });
+});
+
+describe('l’ordre des pôles', () => {
+  it('range les pôles d’un jour par heure de début', () => {
+    const tardif: PoleDuJour = { ...stand12, id: 9, nom: 'Inauguration', ordre: 0, horaires: { debut: '18:30', fin: '21:00', dureeMinutes: 30 } };
+    const matinal: PoleDuJour = { ...stand12, id: 10, nom: 'Accueil', ordre: 1, horaires: { debut: '09:00', fin: '12:00', dureeMinutes: 60 } };
+    expect(polesDuJour([tardif, matinal, buvette12], '2026-12-12').map((p) => p.nom)).toEqual(['Accueil', 'Buvette', 'Inauguration']);
   });
 });
