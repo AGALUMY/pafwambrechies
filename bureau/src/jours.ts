@@ -10,7 +10,10 @@ export type PoleDuJour = Pole & { jour: string; horaires: Horaires };
 type InscritDatee = { id: number; pole_id: number; jour: string; debut: string; membre: string | null; nom: string; a_reprendre?: boolean };
 
 export const tranchesDuPole = (pole: PoleDuJour) => tranchesDeLaJournee(pole.horaires);
-export const polesDuJour = <P extends PoleDuJour>(poles: P[], jour: string) => poles.filter((p) => p.jour === jour);
+/** Les pôles d'un jour dans l'ordre de la journée : le premier qui commence d'abord (à égalité, l'ordre de création). */
+export const polesDuJour = <P extends PoleDuJour>(poles: P[], jour: string) => poles
+  .filter((p) => p.jour === jour)
+  .sort((a, b) => minutesDe(a.horaires.debut) - minutesDe(b.horaires.debut) || a.ordre - b.ordre || a.id - b.id);
 
 /** Tous les créneaux d'un jour, pôle par pôle, avec ce qui manque (0 si complet). */
 export function creneauxDuJour<T extends InscritDatee>(poles: PoleDuJour[], jour: string, inscrits: T[], moi?: string): Trou[] {
