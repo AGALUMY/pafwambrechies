@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import type { Horaires } from '../creneaux';
-import { changerLesBesoinsDuJour, copierLePoleVers, type JourDuPlanning, type PoleBrut } from '../jours';
+import { changerLeBesoin, type Horaires } from '../creneaux';
+import { polesARecopier, type PoleDuJour } from '../jours';
 import { supabase, toast } from '../lib';
 import type { Presence } from '../pointage';
 
-// Le planning des présences d'une action, côté bureau (supabase/creneaux.sql et
-// creneaux_plusieurs_jours.sql) : ses jours et leurs horaires, les pôles communs à tous les jours,
-// et qui est inscrit où et quel jour. Chaque geste s'enregistre aussitôt ; la base refuse elle-même
-// un créneau complet. Les écrans d'un jour lisent ce planning à travers vueDuJour (vue-du-jour.ts).
+// Le planning des présences d'une action, côté bureau (supabase/creneaux_poles_par_jour.sql) : ses
+// jours, les pôles de chaque jour avec leurs propres horaires, et qui est inscrit où. Chaque geste
+// s'enregistre aussitôt ; la base refuse elle-même un créneau complet. Les écrans d'un jour lisent
+// ce planning à travers vueDuJour (vue-du-jour.ts).
 
 export type Inscrit = {
   id: number; pole_id: number; jour: string; debut: string; membre: string | null; nom: string; a_compte: boolean; a_reprendre?: boolean;
@@ -18,12 +18,18 @@ export type Inscrit = {
 
 export type ActionDuPlanning = { titre: string; emoji: string | null; date: string; dateFin: string | null };
 
+/** Ce qu'on règle en créant ou en modifiant un pôle. */
+export type ReglageDePole = { nom: string; horaires: Horaires; personnes: number };
+
 type LigneAction = { titre: string; emoji: string | null; date_action: string; date_fin: string | null; ouvert_aux_membres: boolean };
-type LigneJour = { jour: string; debut: string; fin: string; duree_minutes: number };
+type LignePole = { id: number; nom: string; personnes: number; ordre: number; besoins_par_creneau: Record<string, number>; jour: string; debut: string; fin: string; duree_minutes: number };
 type Requete = PromiseLike<{ error: { message: string } | null }>;
 
-const versJour = (l: LigneJour): JourDuPlanning => ({ jour: l.jour, horaires: { debut: l.debut.slice(0, 5), fin: l.fin.slice(0, 5), dureeMinutes: l.duree_minutes } });
-const versLigneJour = (h: Horaires) => ({ debut: h.debut, fin: h.fin, duree_minutes: h.dureeMinutes });
+const versPole = (l: LignePole): PoleDuJour => ({
+  id: l.id, nom: l.nom, personnes: l.personnes, ordre: l.ordre, besoins_par_creneau: l.besoins_par_creneau, jour: l.jour,
+  horaires: { debut: l.debut.slice(0, 5), fin: l.fin.slice(0, 5), dureeMinutes: l.duree_minutes },
+});
+const versLignePole = (r: ReglageDePole) => ({ nom: r.nom.trim(), personnes: r.personnes, debut: r.horaires.debut, fin: r.horaires.fin, duree_minutes: r.horaires.dureeMinutes });
 
 /** Lance plusieurs écritures ; en cas de refus, affiche le premier message de la base (« Ce créneau est complet. »). */
 async function ecrire(...requetes: Requete[]): Promise<boolean> {
@@ -37,16 +43,17 @@ async function ecrire(...requetes: Requete[]): Promise<boolean> {
 function useChargementDuPlanning(actionId: number) {
   const [action, setAction] = useState<ActionDuPlanning | null>(null);
   const [ouvert, setOuvert] = useState(false);
-  const [jours, setJours] = useState<JourDuPlanning[]>([]);
-  const [poles, setPoles] = useState<PoleBrut[]>([]);
+  const [jours, setJours] = useState<string[]>([]);
+  const [poles, setPoles] = useState<PoleDuJour[]>([]);
   const [inscrits, setInscrits] = useState<Inscrit[]>([]);
   const [estCharge, setEstCharge] = useState(false);
 
   const charger = useCallback(async () => {
     const [ligne, lesJours, lesPoles, lesInscrits] = await Promise.all([
       supabase.from('actions').select('titre, emoji, date_action, date_fin, ouvert_aux_membres').eq('id', actionId).single(),
-      supabase.from('jours_action').select('jour, debut, fin, duree_minutes').eq('action_id', actionId).order('jour'),
-      supabase.from('poles').select('id, nom, personnes, besoins_par_creneau, ordre, jours_exclus').eq('action_id', actionId).order('ordre').order('id'),
+      supabase.from('jours_action').select('jour').eq('action_id', actionId).order('jour'),
+      supabase.from('poles').select('id, nom, personnes, ordre, besoins_par_creneau, jour, debut, fin, duree_minutes')
+        .eq('action_id', actionId).not('debut', 'is', null).order('ordre').order('id'),
       supabase.rpc('inscrits_de_l_action', { p_action: actionId }),
     ]);
     const erreur = ligne.error ?? lesJours.error ?? lesPoles.error ?? lesInscrits.error;
@@ -56,8 +63,8 @@ function useChargementDuPlanning(actionId: number) {
       setOuvert(donnees.ouvert_aux_membres);
       setAction({ titre: donnees.titre, emoji: donnees.emoji, date: donnees.date_action, dateFin: donnees.date_fin });
     }
-    setJours(((lesJours.data as LigneJour[] | null) ?? []).map(versJour));
-    setPoles((lesPoles.data as PoleBrut[] | null) ?? []);
+    setJours(((lesJours.data as { jour: string }[] | null) ?? []).map((j) => j.jour));
+    setPoles(((lesPoles.data as LignePole[] | null) ?? []).map(versPole));
     setInscrits((lesInscrits.data as Inscrit[] | null) ?? []);
     setEstCharge(true);
   }, [actionId]);
@@ -68,7 +75,7 @@ function useChargementDuPlanning(actionId: number) {
 
 export function usePlanning(actionId: number) {
   const etat = useChargementDuPlanning(actionId);
-  const { jours, poles, charger } = etat;
+  const { poles, charger } = etat;
   /** Écrit, puis relit tout : les places affichées restent celles de la base. */
   const ecrireEtRecharger = async (...requetes: Requete[]) => {
     const estReussi = await ecrire(...requetes);
@@ -78,50 +85,38 @@ export function usePlanning(actionId: number) {
   const surLesJours = () => supabase.from('jours_action');
   const surLesPoles = () => supabase.from('poles');
   const surLesInscriptions = () => supabase.from('inscriptions_creneaux');
-  const estSurPlusieursJours = jours.length > 1;
 
   return {
-    ...etat, recharger: charger, estSurPlusieursJours,
+    ...etat, recharger: charger, estSurPlusieursJours: etat.jours.length > 1,
     basculerOuverture: (valeur: boolean) => ecrireEtRecharger(supabase.from('actions').update({ ouvert_aux_membres: valeur }).eq('id', actionId)),
 
     // Les jours
-    ajouterJours: (dates: string[], horaires: Horaires) =>
-      ecrireEtRecharger(surLesJours().insert(dates.map((jour) => ({ action_id: actionId, jour, ...versLigneJour(horaires) })))),
-    enregistrerHorairesDuJour: (jour: string, horaires: Horaires) =>
-      ecrireEtRecharger(surLesJours().update(versLigneJour(horaires)).eq('action_id', actionId).eq('jour', jour)),
-    /** Retire un jour et ses inscriptions (l'écran demande confirmation avant). */
+    /** Un nouveau jour, vide ou avec les pôles d'un autre jour (« Reprendre la journée du samedi »). */
+    ajouterJour: async (jour: string, reprendreDe: string | null) => {
+      if (!(await ecrire(surLesJours().insert({ action_id: actionId, jour })))) return false;
+      const copies = reprendreDe ? polesARecopier(poles, reprendreDe, jour).map((p) => ({ ...p, action_id: actionId })) : [];
+      return copies.length ? ecrireEtRecharger(surLesPoles().insert(copies)) : (await charger(), true);
+    },
+    /** Retire un jour, ses pôles et leurs inscriptions (l'écran demande confirmation avant). */
     supprimerJour: async (jour: string) => {
-      const ids = poles.map((p) => p.id);
-      if (ids.length && !(await ecrire(surLesInscriptions().delete().in('pole_id', ids).eq('jour', jour)))) return false;
+      if (!(await ecrire(surLesPoles().delete().eq('action_id', actionId).eq('jour', jour)))) return false;
       return ecrireEtRecharger(surLesJours().delete().eq('action_id', actionId).eq('jour', jour));
     },
-    /** « Copier ce jour vers… » : mêmes horaires, mêmes nombres de personnes, mêmes pôles absents. */
-    copierLeJour: (source: JourDuPlanning, cibles: string[]) => ecrireEtRecharger(
-      ...cibles.map((cible) => surLesJours().update(versLigneJour(source.horaires)).eq('action_id', actionId).eq('jour', cible)),
-      ...poles.map((pole) => {
-        const copie = cibles.reduce((p, cible) => ({ ...p, ...copierLePoleVers(p, source.jour, cible) }), pole);
-        return surLesPoles().update({ besoins_par_creneau: copie.besoins_par_creneau, jours_exclus: copie.jours_exclus }).eq('id', pole.id);
-      }),
-    ),
 
-    // Les pôles, communs à tous les jours
-    ajouterPole: (nom: string, personnes: number) =>
-      ecrireEtRecharger(surLesPoles().insert({ action_id: actionId, nom: nom.trim(), personnes, ordre: poles.length })),
-    modifierPole: (pole: PoleBrut, changement: Partial<Pick<PoleBrut, 'nom' | 'personnes'>>) =>
-      ecrireEtRecharger(surLesPoles().update(changement).eq('id', pole.id)),
-    supprimerPole: (pole: PoleBrut) => ecrireEtRecharger(surLesPoles().delete().eq('id', pole.id)),
-    /** « Pas ce jour-là » : le pôle disparaît du planning de ce jour, ou y revient. */
-    basculerPoleCeJour: (pole: PoleBrut, jour: string, estPresent: boolean) => ecrireEtRecharger(surLesPoles().update({
-      jours_exclus: estPresent ? pole.jours_exclus.filter((j) => j !== jour) : [...pole.jours_exclus, jour],
-    }).eq('id', pole.id)),
-    /** « De 10 h à 14 h : 3 personnes », un jour donné, sur un ou plusieurs pôles. */
-    changerLesBesoins: (lesPoles: PoleBrut[], jour: string, heures: string[], besoin: number) => ecrireEtRecharger(
-      ...lesPoles.map((pole) => surLesPoles().update({ besoins_par_creneau: changerLesBesoinsDuJour(pole, jour, heures, besoin, estSurPlusieursJours) }).eq('id', pole.id))),
+    // Les pôles d'un jour
+    ajouterPole: (jour: string, reglage: ReglageDePole) => ecrireEtRecharger(surLesPoles().insert({
+      action_id: actionId, jour, ordre: poles.filter((p) => p.jour === jour).length, ...versLignePole(reglage),
+    })),
+    modifierPole: (pole: PoleDuJour, reglage: ReglageDePole) => ecrireEtRecharger(surLesPoles().update(versLignePole(reglage)).eq('id', pole.id)),
+    supprimerPole: (pole: PoleDuJour) => ecrireEtRecharger(surLesPoles().delete().eq('id', pole.id)),
+    /** « Places sur ce créneau » : une exception pour une heure du pôle ; revenir au nombre du pôle l'efface. */
+    changerBesoin: (pole: PoleDuJour, heure: string, besoin: number) =>
+      ecrireEtRecharger(surLesPoles().update({ besoins_par_creneau: changerLeBesoin(pole, heure, besoin) }).eq('id', pole.id)),
 
     // Les inscriptions
     /** Le membre du bureau connecté, un adhérent choisi dans la liste, ou un nom écrit à la main. */
-    inscrire: (poleId: number, jour: string, heure: string, qui: { membre: string } | { nom_libre: string }) =>
-      ecrireEtRecharger(surLesInscriptions().insert({ pole_id: poleId, jour, debut: heure, ...qui })),
+    inscrire: (pole: PoleDuJour, heure: string, qui: { membre: string } | { nom_libre: string }) =>
+      ecrireEtRecharger(surLesInscriptions().insert({ pole_id: pole.id, jour: pole.jour, debut: heure, ...qui })),
     retirerInscrit: (inscrit: Inscrit) => ecrireEtRecharger(surLesInscriptions().delete().eq('id', inscrit.id)),
     /** Comme « Je ne peux plus venir » dans l'app : la place se libère et le référent est prévenu. */
     jeMeRetire: (inscrit: Inscrit) => ecrireEtRecharger(surLesInscriptions()

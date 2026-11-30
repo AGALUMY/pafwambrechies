@@ -18,6 +18,7 @@ import { PagePlanning } from './pages/PagePlanning';
 import { Overview } from './pages/Overview';
 import { Pilotage } from './pages/Pilotage';
 import { Reglages } from './pages/Reglages';
+import { Associations } from './pages/Associations';
 import { Retours } from './pages/Retours';
 import { estProprietaireDeLaPlateforme } from './retours';
 import { Sondages } from './pages/Sondages';
@@ -50,6 +51,7 @@ const PAGES: Page[] = [
   { path: 'importer', label: 'Importer', icon: 'upload', sub: 'Ajoutez vos adhérents depuis un tableur', el: Importer, section: 'Administration' },
   { path: 'reglages', label: 'Réglages', icon: 'edit', sub: 'Identité, sections et vocabulaire de l’app', el: Reglages, admin: true },
   { path: 'retours', label: 'Retours', icon: 'sparkle', sub: 'Les bugs et idées envoyés par les membres de toutes les associations', el: Retours, section: 'Plateforme', plateforme: true },
+  { path: 'associations', label: 'Associations', icon: 'euro', sub: 'L’abonnement de chaque association et la date de fin d’accès', el: Associations, plateforme: true },
 ];
 
 // Anciennes adresses (liens qui circulent encore).

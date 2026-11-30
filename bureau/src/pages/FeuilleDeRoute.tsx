@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { libelleDeTranche, minutesDe, tranchesDeLaJournee } from '../creneaux';
+import { tranchesDuPole } from '../jours';
 import { feuilleDeRoute, mentionDImpression, texteDuContact, type PoleDeFeuille } from '../feuilleDeRoute';
 import { Icon } from '../Icon';
 import { dateLongue } from './PlanningDeLAction';
@@ -19,9 +19,11 @@ export function FeuilleDeRoute({ planning, actionId }: Props) {
   const [avecCoordonnees, setAvecCoordonnees] = useState(false);
   const membres = [...new Set(planning.inscrits.map((i) => i.membre).filter(Boolean))] as string[];
   const { referent, contacts } = useContactsDesInscrits(actionId, membres, avecCoordonnees);
-  if (!planning.action || !planning.horaires) return <div className="card muted">Préparez d’abord le planning (horaires et pôles) pour imprimer sa feuille de route.</div>;
-  const { horaires, action } = planning;
-  const poles = feuilleDeRoute(planning.poles, tranchesDeLaJournee(horaires), horaires.dureeMinutes, planning.inscrits, avecCoordonnees ? contacts : null);
+  if (!planning.action || !planning.poles.length) return <div className="card muted">Ajoutez d’abord des pôles à ce jour pour imprimer sa feuille de route.</div>;
+  const { action } = planning;
+  // Chaque pôle a ses horaires : la feuille se construit pôle par pôle.
+  const poles = planning.poles.flatMap((pole) =>
+    feuilleDeRoute([pole], tranchesDuPole(pole), pole.horaires.dureeMinutes, planning.inscrits, avecCoordonnees ? contacts : null));
   return (
     <div className="feuille-page">
       <div className="feuille-outils">
@@ -38,7 +40,7 @@ export function FeuilleDeRoute({ planning, actionId }: Props) {
         <header className="feuille-tete">
           <p className="feuille-surtitre">Feuille de route</p>
           <h1>{action.titre}</h1>
-          <p className="feuille-infos">{dateLongue(action.date)} · {libelleDeTranche(horaires.debut, minutesDe(horaires.fin) - minutesDe(horaires.debut))}</p>
+          <p className="feuille-infos">{dateLongue(action.date)}</p>
           <LigneDuReferent referent={referent} avecCoordonnees={avecCoordonnees} />
         </header>
         {poles.length ? poles.map((pole) => <TableauDuPole key={pole.nom} pole={pole} avecCoordonnees={avecCoordonnees} />)

@@ -3,7 +3,8 @@
 // d'une case. Les heures s'écrivent toujours « HH:MM », comme la base les renvoie.
 
 export type Horaires = { debut: string; fin: string; dureeMinutes: number };
-export type Pole = { id: number; nom: string; personnes: number; besoins_par_creneau: Record<string, number>; ordre: number };
+/** horaires : ceux du pôle quand chaque pôle a les siens (planning jour par jour, jours.ts). */
+export type Pole = { id: number; nom: string; personnes: number; besoins_par_creneau: Record<string, number>; ordre: number; horaires?: Horaires };
 export type EtatDuCreneau = 'vous' | 'libre' | 'derniere' | 'complet' | 'ferme';
 
 export const DUREES_DE_TRANCHE = [30, 60, 90, 120, 180, 240] as const;
@@ -168,7 +169,7 @@ export function messageDeRelance(titre: string, quand: string, trous: Trou[], du
   const { manque, poleLePlusEnManque } = resumeDesTrous(trous);
   if (!manque) return `${titre} ${quand} : tous les créneaux sont pris, merci à tous !`;
   const plusUrgent = poleLePlusEnManque ? trous.find((t) => t.pole.nom === poleLePlusEnManque) : trous[0];
-  const ou = poleLePlusEnManque && plusUrgent ? `, surtout au pôle ${poleLePlusEnManque} (${libelleDeTranche(plusUrgent.heure, dureeMinutes)})` : '';
+  const ou = poleLePlusEnManque && plusUrgent ? `, surtout au pôle ${poleLePlusEnManque} (${libelleDeTranche(plusUrgent.heure, plusUrgent.pole.horaires?.dureeMinutes ?? dureeMinutes)})` : '';
   return `${titre} ${quand} : il manque ${manque} personne${manque > 1 ? 's' : ''}${ou}. Un créneau vous tente ?`;
 }
 

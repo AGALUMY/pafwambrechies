@@ -17,14 +17,6 @@
 /* Réglages (tiroir « Horaires et pôles ») */
 .planning-reglages { display: grid; gap: 18px; }
 /* Préparer plus vite : une ligne « pôle · de · à · personnes », puis Appliquer. */
-.plusieurs-creneaux { display: grid; gap: 10px; margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
-.plusieurs-creneaux legend { padding: 0 6px; font-weight: 600; font-size: 14px; }
-.plusieurs-ligne { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: 10px; }
-.plusieurs-ligne label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
-.plusieurs-ligne select, .plusieurs-ligne input { min-height: 44px; }
-.plusieurs-creneaux p { margin: 0; }
-.plusieurs-creneaux button { justify-self: start; min-height: 44px; }
-@media (max-width: 720px) { .plusieurs-ligne { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .planning-vide { display: grid; gap: 12px; justify-items: start; }
 .planning-a-finir { display: grid; gap: 14px; }
 .planning-horaires { align-items: flex-end; }
@@ -73,18 +65,6 @@
 .billet-lien { border: 0; border-left: 2px dashed rgba(255, 255, 255, .45); border-radius: 0; background: none; box-shadow: none; color: inherit; font-weight: 600; font-size: 12.5px; text-decoration: underline; padding: 0 0 0 16px; min-height: 44px; }
 .billet-lien:hover { background: none; opacity: .85; }
 
-/* Grille : heures en lignes, pôles en colonnes, colonne des heures fixe au défilement. */
-.grille-planning { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow-1); overflow-x: auto; }
-.grille-planning table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; min-width: calc(120px + var(--nb-poles, 3) * 220px); }
-.grille-planning th, .grille-planning td { border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-.grille-planning tbody tr:last-child > * { border-bottom: 0; }
-.grille-planning thead th { padding: 16px 16px 12px; background: var(--panel-2); text-transform: none; letter-spacing: 0; font-size: 13px; }
-.grille-planning thead th:first-child, .grille-planning tbody th { width: 120px; position: sticky; left: 0; z-index: 1; background: var(--panel); }
-.grille-planning thead th:first-child { background: var(--panel-2); }
-.grille-planning tbody th { padding: 16px; font-size: 13.5px; font-weight: 650; color: var(--text-2); text-transform: none; letter-spacing: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.grille-planning td { padding: 12px 14px; border-left: 1px solid var(--line); position: relative; }
-.grille-planning td.plein { background: color-mix(in srgb, var(--ok-soft) 45%, var(--panel)); }
-.grille-planning td.ferme { background: var(--panel-2); }
 .jauge-titre { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .jauge-nom { font-family: var(--display); font-size: 15px; font-weight: 700; color: var(--text); }
 .jauge-chiffre { font-size: 12.5px; font-weight: 650; color: var(--warn); font-variant-numeric: tabular-nums; }
@@ -183,7 +163,7 @@
 .fiche-benevole-actions .badge { margin-left: 6px; }
 
 /* ── Plusieurs jours : une pastille par jour, avec ce qui manque ───────────────────────────── */
-.jours-planning { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 14px; }
+.jours-planning { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 4px 0 14px; }
 .pastilles-jours { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pastille-jour { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--panel); color: var(--text); font-weight: 600; text-transform: capitalize; }
 .pastille-jour:hover { border-color: var(--brand-line); }
@@ -193,23 +173,39 @@
 .pastille-jour.rempli .pastille-compte { background: var(--ok-soft); color: var(--ok); }
 .pastille-jour.ajout { border-style: dashed; color: var(--text-2); text-transform: none; font-weight: 550; }
 .ajout-jour, .gestes-jour { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.gestes-jour .danger { color: var(--bad); }
-.copie-jour { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); }
-.copie-jour p { flex-basis: 100%; margin: 0; }
-.case-jour { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 99px; background: var(--panel); text-transform: capitalize; cursor: pointer; }
-.planning-ce-jour { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 
 /* ── Création guidée : les jours, les horaires, les pôles ──────────────────────────────────── */
 .creation-planning { display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
-.creation-etape { width: 100%; border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 10px; }
-.creation-etape legend { padding: 0 6px; font-weight: 650; }
 
 /* ── Ajouter quelqu'un sur une place : adhérents trouvés ───────────────────────────────────── */
 .choix-ajout { display: flex; flex-direction: column; gap: 6px; }
 .choix-trouves { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .choix-trouves button { width: 100%; justify-content: flex-start; }
-/* Le panneau d'une place libre déborde de la grille plutôt que d'y être coupé. */
-.grille-planning:has(.choix-place) { overflow: visible; }
-/* Le nom d'un pôle reste lisible malgré la case « Ce jour-là » sur la même ligne. */
-.planning-poles .task input.grow { min-width: 9em; }
-.gestes-jour button { min-height: 44px; }
+
+/* ── Les pôles d'un jour : une carte chacun, avec ses propres horaires ─────────────────────── */
+.titre-du-jour { margin: 4px 0 12px; font-size: 18px; }
+.titre-du-jour::first-letter { text-transform: uppercase; }
+.poles-du-jour { display: grid; gap: 14px; }
+.carte-pole { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow-1); padding: 16px; display: grid; gap: 10px; }
+.carte-pole-tete { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.carte-pole-titre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.carte-pole-titre h3 { margin: 0; font-family: var(--display); font-size: 16px; }
+.carte-pole-titre .link { min-height: 44px; }
+.carte-pole .jauge { margin-top: 0; }
+.carte-pole-creneaux { list-style: none; margin: 0; padding: 0; display: grid; }
+.carte-pole-creneaux li { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); position: relative; }
+.carte-pole-creneaux li.plein .carte-pole-heure { color: var(--ok); }
+.carte-pole-heure { font-size: 13.5px; font-weight: 650; color: var(--text-2); font-variant-numeric: tabular-nums; padding-top: 4px; }
+@media (max-width: 720px) { .carte-pole-creneaux li { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
+.ajout-pole { justify-self: start; min-height: 44px; border-style: dashed; }
+.formulaire-pole { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--brand-line); border-radius: 18px; background: var(--panel); }
+.formulaire-pole label { display: grid; gap: 4px; font-weight: 600; font-size: 13px; }
+.suggestions-pole, .choix-duree, .choix-personnes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.choix-duree .chip, .suggestions-pole .chip { min-height: 44px; }
+.choix-personnes b { min-width: 24px; text-align: center; font-size: 16px; }
+.choix-personnes .icon-btn { min-width: 44px; min-height: 44px; }
+.formulaire-pole p { margin: 0; }
+.formulaire-pole-pied { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.retrait-jour { min-height: 44px; color: var(--bad); justify-self: start; }
+.ajout-jour { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); }
+.ajout-jour label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
