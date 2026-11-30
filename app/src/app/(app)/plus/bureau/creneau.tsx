@@ -26,11 +26,13 @@ export default function CreneauScreen() {
 
   if (planning.isPending) return <LoadingState />;
   if (planning.isError) return <ErrorState onRetry={planning.refetch} />;
-  if (!pole || !planning.data.horaires) return <EmptyState title="Créneau introuvable" message="Le pôle a peut-être été supprimé." />;
+  if (!pole) return <EmptyState title="Créneau introuvable" message="Le pôle a peut-être été supprimé." />;
   const inscrits = inscritsDuCreneau(planning.data, pole.id, heure);
+  // Le jour du pôle : on ne peut pas tenir deux postes à la même heure le même jour.
+  const inscritsDuJour = planning.data.inscrits.filter((i) => (i.jour ?? planning.data.date) === (pole.jour ?? planning.data.date));
   return (
     <>
-      <Stack.Screen options={{ title: `${pole.nom} · ${libelleDeTranche(heure, planning.data.horaires.dureeMinutes)}` }} />
+      <Stack.Screen options={{ title: `${pole.nom} · ${libelleDeTranche(heure, pole.horaires?.dureeMinutes ?? planning.data.horaires?.dureeMinutes ?? 60)}` }} />
       <FormScreen>
         {modification.isError && <Text tone="danger" accessibilityLiveRegion="polite">{messageDuPlanning(modification.error)}</Text>}
         <View style={styles.ligne}>
@@ -40,7 +42,7 @@ export default function CreneauScreen() {
         </View>
         <ListeDesInscrits inscrits={inscrits} moi={profile.id} onRetirer={(inscrit) => modification.mutate(
           inscrit.membre === profile.id ? { type: 'je-me-retire', inscrit } : { type: 'retirer', inscrit })} />
-        {inscrits.length < besoinDuCreneau(pole, heure) && !estDejaPrisALHeure(planning.data.inscrits, profile.id, heure) && (
+        {inscrits.length < besoinDuCreneau(pole, heure) && !estDejaPrisALHeure(inscritsDuJour, profile.id, heure) && (
           <Button title="Je viens" icon="plus" loading={modification.isPending} onPress={() => modification.mutate({ type: 'je-viens', pole, heure, moi: profile.id })} />
         )}
         {inscrits.length < besoinDuCreneau(pole, heure) && (

@@ -10,14 +10,21 @@ import { supabase } from '@/lib/supabase';
 // complet ou une heure qui n'existe pas : son message s'affiche tel quel.
 
 export type Inscrit = {
-  id: number; pole_id: number; debut: string; membre: string | null; nom: string; a_compte: boolean; a_reprendre?: boolean;
+  id: number; pole_id: number; jour?: string; debut: string; membre: string | null; nom: string; a_compte: boolean; a_reprendre?: boolean;
   /** Le pointage du jour J (supabase/presences_benevoles.sql) ; absent tant que personne n'a pointé. */
   presence?: Presence | null;
 };
-export type Planning = { titre: string; date: string; horaires: Horaires | null; ouvert: boolean; poles: Pole[]; inscrits: Inscrit[] };
+/** jours : les jours de l'action ; chaque pôle a son jour et ses horaires (supabase/creneaux_poles_par_jour.sql). */
+export type Planning = { titre: string; date: string; dateFin: string | null; horaires: Horaires | null; ouvert: boolean; jours: string[]; poles: Pole[]; inscrits: Inscrit[] };
+
+type LignePole = { id: number; nom: string; personnes: number; besoins_par_creneau: Record<string, number>; ordre: number; jour: string; debut: string; fin: string; duree_minutes: number };
+const versPole = (l: LignePole): Pole => ({
+  id: l.id, nom: l.nom, personnes: l.personnes, besoins_par_creneau: l.besoins_par_creneau, ordre: l.ordre, jour: l.jour,
+  horaires: { debut: l.debut.slice(0, 5), fin: l.fin.slice(0, 5), dureeMinutes: l.duree_minutes },
+});
 
 type LigneAction = {
-  titre: string; date_action: string;
+  titre: string; date_action: string; date_fin: string | null;
   ouvert_aux_membres: boolean; creneau_debut: string | null; creneau_fin: string | null; creneau_duree_minutes: number | null;
 };
 
@@ -32,18 +39,30 @@ export function usePlanning(actionId: number) {
   return useQuery({
     queryKey: clePlanning(actionId),
     queryFn: async (): Promise<Planning> => {
-      const [action, poles, inscrits] = await Promise.all([
-        supabase.from('actions').select('titre, date_action, ouvert_aux_membres, creneau_debut, creneau_fin, creneau_duree_minutes').eq('id', actionId).single(),
-        supabase.from('poles').select('id, nom, personnes, besoins_par_creneau, ordre').eq('action_id', actionId).order('ordre').order('id'),
+      const [action, jours, poles, inscrits] = await Promise.all([
+        supabase.from('actions').select('titre, date_action, date_fin, ouvert_aux_membres, creneau_debut, creneau_fin, creneau_duree_minutes').eq('id', actionId).single(),
+        supabase.from('jours_action').select('jour').eq('action_id', actionId).order('jour'),
+        supabase.from('poles').select('id, nom, personnes, besoins_par_creneau, ordre, jour, debut, fin, duree_minutes')
+          .eq('action_id', actionId).not('debut', 'is', null).order('debut').order('ordre'),
         supabase.rpc('inscrits_de_l_action', { p_action: actionId }),
       ]);
-      const erreur = action.error ?? poles.error ?? inscrits.error;
+      const erreur = action.error ?? jours.error ?? poles.error ?? inscrits.error;
       if (erreur) throw erreur;
       const ligne = action.data as LigneAction;
-      return { titre: ligne.titre, date: ligne.date_action, horaires: versHoraires(ligne), ouvert: ligne.ouvert_aux_membres, poles: poles.data as Pole[], inscrits: inscrits.data as Inscrit[] };
+      return {
+        titre: ligne.titre, date: ligne.date_action, dateFin: ligne.date_fin, horaires: versHoraires(ligne), ouvert: ligne.ouvert_aux_membres,
+        jours: (jours.data as { jour: string }[]).map((j) => j.jour), poles: (poles.data as LignePole[]).map(versPole), inscrits: inscrits.data as Inscrit[],
+      };
     },
   });
 }
+
+/** Le planning vu depuis un jour : ses pôles (du plus tôt au plus tard) et ses inscrits. */
+export const planningDuJour = (planning: Planning, jour: string): Planning => ({
+  ...planning,
+  poles: planning.poles.filter((p) => p.jour === jour),
+  inscrits: planning.inscrits.filter((i) => (i.jour ?? planning.date) === jour),
+});
 
 /** Les inscrits d'une case de la grille. */
 export const inscritsDuCreneau = (planning: Planning, poleId: number, heure: string) =>

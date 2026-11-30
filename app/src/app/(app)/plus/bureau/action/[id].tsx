@@ -20,7 +20,7 @@ import {
 } from '@/lib/bureau';
 import { useBureauUnread } from '@/lib/bureau-chat';
 import { confirmAction } from '@/lib/confirm';
-import { resumeDesTrous, tranchesDeLaJournee, trousDuPlanning } from '@/lib/creneaux';
+import { resumeDesTrous, trousDesPoles } from '@/lib/creneaux';
 import { usePlanning } from '@/lib/planning';
 
 function editable(a: Action): ActionInput {
@@ -131,9 +131,9 @@ const styles = StyleSheet.create({
 function useEtatDuPlanning(actionId: number): string {
   const planning = usePlanning(actionId);
   if (!planning.data) return 'Créneaux, pôles et qui vient le jour J';
-  const { horaires, poles, inscrits } = planning.data;
-  if (!horaires) return 'Préparer un planning';
+  const { jours, poles, inscrits } = planning.data;
+  if (!jours.length) return 'Préparer un planning';
   if (!poles.length) return 'Planning à terminer : ajoutez les pôles';
-  const { manque } = resumeDesTrous(trousDuPlanning(poles, tranchesDeLaJournee(horaires), inscrits));
+  const { manque } = resumeDesTrous(trousDesPoles(poles, inscrits));
   return manque ? `Il manque ${manque} personne${manque > 1 ? 's' : ''}` : 'Tout est rempli';
 }

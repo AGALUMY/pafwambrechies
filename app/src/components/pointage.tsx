@@ -15,20 +15,21 @@ import { useTheme } from '@/theme';
 const VERT_VENU = '#1E7B34';
 const ROUGE_ABSENT = '#C62828';
 
-const ouvrirLePointage = (actionId: number) => router.push({ pathname: '/plus/bureau/pointage', params: { action: String(actionId) } });
+/** Le pointage d'un jour de l'action : sur plusieurs jours, chacun se pointe à part. */
+const ouvrirLePointage = (actionId: number, jour: string) => router.push({ pathname: '/plus/bureau/pointage', params: { action: String(actionId), jour } });
 
 /** Le jour J, dans le planning : l'accès au pointage, avec où il en est. */
-export function EntreeDuPointage({ actionId, inscrits }: { actionId: number; inscrits: Inscrit[] }) {
+export function EntreeDuPointage({ actionId, jour, inscrits }: { actionId: number; jour: string; inscrits: Inscrit[] }) {
   if (!inscrits.length) return null;
   return (
     <ListSection>
-      <ListRow icon="check" title="Pointer les présences" subtitle={phraseDuPointage(resumeDuPointage(inscrits))} onPress={() => ouvrirLePointage(actionId)} />
+      <ListRow icon="check" title="Pointer les présences" subtitle={phraseDuPointage(resumeDuPointage(inscrits))} onPress={() => ouvrirLePointage(actionId, jour)} />
     </ListSection>
   );
 }
 
 /** Après l'action : on ne cherche plus de monde, on fait le bilan et on pointe qui est venu. */
-export function BilanDeLaJournee({ actionId, inscrits }: { actionId: number; inscrits: Inscrit[] }) {
+export function BilanDeLaJournee({ actionId, jour, inscrits }: { actionId: number; jour: string; inscrits: Inscrit[] }) {
   const resume = resumeDuPointage(inscrits);
   return (
     <Card style={styles.bilan}>
@@ -38,7 +39,7 @@ export function BilanDeLaJournee({ actionId, inscrits }: { actionId: number; ins
       </Text>
       {inscrits.length > 0 && (
         <Button title={resume.aPointer ? 'Pointer les présences' : 'Revoir le pointage'} icon="check" variant={resume.aPointer ? 'primary' : 'secondary'}
-          onPress={() => ouvrirLePointage(actionId)} />
+          onPress={() => ouvrirLePointage(actionId, jour)} />
       )}
     </Card>
   );
