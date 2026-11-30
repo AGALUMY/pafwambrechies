@@ -473,14 +473,19 @@ input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--brand); cu
   --line: #e9edf3;
 }
 @media (prefers-color-scheme: dark) { :root { --line: #222935; --shadow-1: 0 1px 2px rgba(0,0,0,.35); --shadow-2: 0 4px 14px rgba(0,0,0,.35), 0 14px 40px rgba(0,0,0,.4); } }
-body { background: radial-gradient(900px 420px at 18% -10%, color-mix(in srgb, var(--brand) 9%, transparent), transparent 70%), var(--bg); background-attachment: fixed; }
+/* Le dégradé du fond vit sur une couche fixe à part : un fond « attachment: fixed » se redessine à
+   chaque image du défilement et faisait ramer les longues pages (Planning). */
+body { background: var(--bg); }
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(900px 420px at 18% -10%, color-mix(in srgb, var(--brand) 9%, transparent), transparent 70%); }
 h1, h2, .hello, .kpi strong, .stat strong, .sent-text strong, .drawer-head h2 { font-family: var(--display); }
 h1 { font-size: 27px; font-weight: 700; letter-spacing: -.025em; }
 h2 { font-size: 16px; font-weight: 650; }
 .page-head { margin-bottom: 26px; } .page-head p { font-size: 14px; }
 
 /* Menu */
-aside.nav { padding: 16px 14px; gap: 14px; background: color-mix(in srgb, var(--panel) 86%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+/* Fond plein plutôt que flouté : un flou derrière un menu fixe se recalcule à chaque défilement. */
+aside.nav { padding: 16px 14px; gap: 14px; background: color-mix(in srgb, var(--panel) 96%, var(--bg)); }
 .nav-brand { border-radius: 16px; padding: 14px; box-shadow: 0 10px 26px color-mix(in srgb, var(--banner, var(--brand)) 32%, transparent); background: linear-gradient(135deg, var(--banner, var(--brand)), color-mix(in srgb, var(--banner, var(--brand)) 78%, #000 8%)); }
 .nav-brand .logo.sm { border-radius: 10px; }
 nav { gap: 3px; }
@@ -534,7 +539,7 @@ table.clickable tbody tr:hover, tr.sel { background: color-mix(in srgb, var(--br
 .drawer { border-radius: 24px 0 0 24px; box-shadow: 0 30px 80px rgba(15,23,42,.28); animation-duration: .26s; }
 .drawer-head { padding: 22px 24px 16px; } .drawer-body { padding: 22px 24px; } .drawer-foot { background: var(--panel); padding: 14px 24px; }
 .side-panel { border-radius: var(--r-lg); padding: 18px 20px; }
-.chat-panel { background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.chat-panel { background: var(--panel); }
 .thread { border-radius: 16px; }
 .bubble { border-radius: 16px 16px 16px 5px; } .msg.mine .bubble { border-radius: 16px 16px 5px 16px; box-shadow: 0 4px 12px color-mix(in srgb, var(--brand) 25%, transparent); }
 .toast { border-radius: 14px; font-family: var(--display); font-weight: 600; }
