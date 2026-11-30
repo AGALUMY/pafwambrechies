@@ -7,6 +7,7 @@ import { actuDeRemerciement, adresseDeLActuPreremplie } from '../actu-merci';
 import { creneauxDuJour, jourAOuvrir, messageDeRelanceDesJours, nomDuJour, periodeDeLAction, resumeDeTousLesJours, trousDuJour } from '../jours';
 import { hashParam } from '../lib';
 import { estActionPassee, jourLocal, peutPointer, phraseDuPointage, resumeDuPointage } from '../pointage';
+import { AgendaDesJours } from './AgendaDesJours';
 import { BilletsDuBureau } from './BilletDuBureau';
 import { CreationDuPlanning } from './CreationDuPlanning';
 import { FeuilleDeRoute } from './FeuilleDeRoute';
@@ -54,6 +55,7 @@ type PropsDuPlanning = { actionId: number; moi: string; estFeuille: boolean; jou
 function PlanningDUneAction({ actionId, moi, estFeuille, jourDeLAdresse }: PropsDuPlanning) {
   const planning = usePlanning(actionId);
   const [jourChoisi, setJourChoisi] = useState(jourDeLAdresse);
+  const [estEnAgenda, setEstEnAgenda] = useState(false);
   const relance = useRelance(actionId);
   if (!planning.estCharge) return <div className="card"><div className="skeleton" /></div>;
   const jour = planning.jours.includes(jourChoisi) ? jourChoisi : jourAOuvrir(planning.jours, jourLocal());
@@ -71,8 +73,16 @@ function PlanningDUneAction({ actionId, moi, estFeuille, jourDeLAdresse }: Props
   return (
     <div className="page-planning">
       <EnteteDeLaPage planning={planning} actionId={actionId} relance={relance} />
-      <JoursDuPlanning planning={planning} jourChoisi={jour} onChoisir={setJourChoisi} estPassee={estPassee} />
-      <JourneeDuPlanning key={jour} planning={planning} vue={vue} moi={moi} actionId={actionId} />
+      <div className="seg affichage-planning" role="group" aria-label="Affichage">
+        <button className={estEnAgenda ? '' : 'on'} aria-pressed={!estEnAgenda} onClick={() => setEstEnAgenda(false)}>Jour par jour</button>
+        <button className={estEnAgenda ? 'on' : ''} aria-pressed={estEnAgenda} onClick={() => setEstEnAgenda(true)}>Agenda de tous les jours</button>
+      </div>
+      {estEnAgenda
+        ? <AgendaDesJours planning={planning} moi={moi} onOuvrirJour={(j) => { setJourChoisi(j); setEstEnAgenda(false); }} />
+        : <>
+            <JoursDuPlanning planning={planning} jourChoisi={jour} onChoisir={setJourChoisi} estPassee={estPassee} />
+            <JourneeDuPlanning key={jour} planning={planning} vue={vue} moi={moi} actionId={actionId} />
+          </>}
     </div>
   );
 }
