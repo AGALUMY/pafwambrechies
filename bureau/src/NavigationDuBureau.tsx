@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
 
+import { ChoixDeLAssociation } from './ChoixDeLAssociation';
 import { BoutonRetour } from './components/FormulaireDeRetour';
 import { Avatar, Icon } from './Icon';
 import { fullName, supabase, type Profile } from './lib';
@@ -15,11 +16,13 @@ type Props = {
   association: string;
   logo: string | null;
   profile: Profile;
+  /** Le propriétaire de la plateforme peut changer d'association depuis le menu. */
+  estPlateforme: boolean;
   estOuvert: boolean;
   onFermer: () => void;
 };
 
-export function NavigationDuBureau({ pages, pageActive, association, logo, profile, estOuvert, onFermer }: Props) {
+export function NavigationDuBureau({ pages, pageActive, association, logo, profile, estPlateforme, estOuvert, onFermer }: Props) {
   return (
     <>
       <aside className="nav" aria-label="Menu">
@@ -28,6 +31,7 @@ export function NavigationDuBureau({ pages, pageActive, association, logo, profi
           <div className="grow">{association}<small>Espace bureau</small></div>
           <button className="icon-btn fermer-menu" onClick={onFermer} aria-label="Fermer le menu"><Icon name="x" /></button>
         </div>
+        {estPlateforme && <ChoixDeLAssociation />}
         <nav>
           {pages.map((p) => (
             <Fragment key={p.path}>
