@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('./lib', () => ({ supabase: {} }));
 
 import {
-  calculerNote, classerEngagement, classerVersionDeLApp, compterInteractions, compterParStatut, completerSemaines, SEUIL_ACTIF, tonDeLaNote, type MembreEngagement,
+  calculerNote, classerEngagement, classerVersionDeLApp, compterInteractions, compterParStatut, completerSemaines, estDansLeFiltre, SEUIL_ACTIF, tonDeLaNote, type MembreEngagement,
 } from './engagement';
 
 const membre = (jours_visite: number, derniere_visite: string | null) => ({ jours_visite, derniere_visite });
@@ -107,5 +107,17 @@ describe('classerVersionDeLApp', () => {
     expect(classerVersionDeLApp(null, derniere)).toBe('inconnue');
     expect(classerVersionDeLApp(undefined, derniere)).toBe('inconnue');
     expect(classerVersionDeLApp(derniere, null)).toBe('inconnue');
+  });
+});
+
+describe('estDansLeFiltre', () => {
+  it('garde ceux sans téléphone enregistré pour « sans notifications »', () => {
+    expect(estDansLeFiltre({ notifications: false }, 'actif', 'sans_notifications')).toBe(true);
+    expect(estDansLeFiltre({ notifications: true }, 'actif', 'sans_notifications')).toBe(false);
+  });
+  it('filtre par statut, ou laisse tout passer', () => {
+    expect(estDansLeFiltre({ notifications: true }, 'decroche', 'decroche')).toBe(true);
+    expect(estDansLeFiltre({ notifications: true }, 'actif', 'decroche')).toBe(false);
+    expect(estDansLeFiltre({ notifications: false }, 'actif', 'tous')).toBe(true);
   });
 });

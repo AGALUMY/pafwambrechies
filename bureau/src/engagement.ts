@@ -46,6 +46,19 @@ export const STATUTS: { cle: Statut; libelle: string; ton: string; aide: string 
   { cle: 'jamais_vu', libelle: 'Jamais vu', ton: 'neutral', aide: 'Aucune visite depuis le début du suivi' },
 ];
 
+/** Les catégories de la page Engagement : tous, un statut, ou ceux qu'aucune notification n'atteint. */
+export type FiltreEngagement = Statut | 'tous' | 'sans_notifications';
+
+/**
+ * Vrai quand le membre entre dans la catégorie choisie. « Sans notifications » : aucun téléphone
+ * enregistré, que la personne ait refusé, jamais répondu ou désinstallé l'app.
+ */
+export function estDansLeFiltre(membre: Pick<MembreEngagement, 'notifications'>, statut: Statut, filtre: FiltreEngagement): boolean {
+  if (filtre === 'tous') return true;
+  if (filtre === 'sans_notifications') return !membre.notifications;
+  return statut === filtre;
+}
+
 export function classerEngagement(membre: Pick<MembreEngagement, 'jours_visite' | 'derniere_visite'>): Statut {
   if (!membre.derniere_visite) return 'jamais_vu';
   if (membre.jours_visite >= SEUIL_ACTIF) return 'actif';
