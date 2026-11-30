@@ -53,3 +53,22 @@ export function blocsDuPole<T extends InscritDuBloc>(pole: PoleDuJour, inscrits:
       };
     });
 }
+
+/**
+ * Les colonnes d'un jour : deux pôles qui ne se chevauchent pas dans le temps partagent la même
+ * colonne (les blocs restent alignés, sur toute la largeur) ; il n'y a plusieurs colonnes que
+ * quand des pôles ont lieu en même temps. Rend la colonne de chaque pôle et leur nombre.
+ */
+export function colonnesDuJour(poles: PoleDuJour[]): { colonneDe: Map<number, number>; nombre: number } {
+  const finDesColonnes: number[] = [];
+  const colonneDe = new Map<number, number>();
+  const tries = [...poles].sort((a, b) => minutesDe(a.horaires.debut) - minutesDe(b.horaires.debut) || a.ordre - b.ordre);
+  for (const pole of tries) {
+    const debut = minutesDe(pole.horaires.debut);
+    let colonne = finDesColonnes.findIndex((fin) => fin <= debut);
+    if (colonne === -1) colonne = finDesColonnes.length;
+    finDesColonnes[colonne] = minutesDe(pole.horaires.fin);
+    colonneDe.set(pole.id, colonne);
+  }
+  return { colonneDe, nombre: Math.max(1, finDesColonnes.length) };
+}

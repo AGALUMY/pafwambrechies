@@ -1,6 +1,6 @@
-import { blocsDuPole, couleursDesPoles, echelleDesHeures, type BlocDAgenda } from '../agenda';
+import { blocsDuPole, colonnesDuJour, couleursDesPoles, echelleDesHeures, type BlocDAgenda } from '../agenda';
 import { libelleDeTranche } from '../creneaux';
-import { jourCourt, polesDuJour } from '../jours';
+import { jourCourt, polesDuJour, type PoleDuJour } from '../jours';
 import type { PlanningComplet } from './usePlanning';
 
 const PIXELS_PAR_HEURE = 64;
@@ -31,17 +31,31 @@ export function AgendaDesJours({ planning, moi, onOuvrirJour }: Props) {
         {planning.jours.map((jour) => (
           <div key={jour} className="agenda-jour">
             <button className="agenda-jour-titre" onClick={() => onOuvrirJour(jour)}>{jourCourt(jour)}</button>
-            <div className="agenda-pistes">
-              {polesDuJour(planning.poles, jour).map((pole) => (
-                <div key={pole.id} className="agenda-piste" title={pole.nom}>
-                  {blocsDuPole(pole, planning.inscrits, echelle, moi).map((bloc) => <BlocDuCreneau key={bloc.heure} bloc={bloc} couleur={couleurDe(pole.nom)} onOuvrir={() => onOuvrirJour(jour)} />)}
-                </div>
-              ))}
-            </div>
+            <PistesDuJour poles={polesDuJour(planning.poles, jour)} planning={planning} echelle={echelle} moi={moi} couleurDe={couleurDe} onOuvrir={() => onOuvrirJour(jour)} />
           </div>
         ))}
       </div>
     </section>
+  );
+}
+
+type PropsDesPistes = {
+  poles: PoleDuJour[]; planning: PlanningComplet; echelle: { debut: number; fin: number }; moi: string;
+  couleurDe: (nom: string) => number; onOuvrir: () => void;
+};
+
+/** Les colonnes d'un jour : une seule tant que les pôles se succèdent, plusieurs seulement quand ils ont lieu en même temps. */
+function PistesDuJour({ poles, planning, echelle, moi, couleurDe, onOuvrir }: PropsDesPistes) {
+  const { colonneDe, nombre } = colonnesDuJour(poles);
+  return (
+    <div className="agenda-pistes">
+      {Array.from({ length: nombre }, (_, colonne) => (
+        <div key={colonne} className="agenda-piste">
+          {poles.filter((p) => colonneDe.get(p.id) === colonne).flatMap((pole) => blocsDuPole(pole, planning.inscrits, echelle, moi)
+            .map((bloc) => <BlocDuCreneau key={`${pole.id}-${bloc.heure}`} bloc={bloc} couleur={couleurDe(pole.nom)} onOuvrir={onOuvrir} />))}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -52,6 +66,7 @@ function BlocDuCreneau({ bloc, couleur, onOuvrir }: { bloc: BlocDAgenda; couleur
     <button className={`agenda-bloc agenda-couleur-${couleur} ${etat}${bloc.estAMoi ? ' a-moi' : ''}`}
       style={{ top: `${bloc.haut}%`, height: `${bloc.hauteur}%` }} onClick={onOuvrir}
       title={`${bloc.pole.nom} · ${libelle} · ${bloc.pris}/${bloc.besoin}${bloc.noms.length ? ` : ${bloc.noms.join(', ')}` : ''}`}>
+      <span className="agenda-bloc-pole">{bloc.pole.nom}</span>
       <span className="agenda-bloc-compte">{bloc.pris}/{bloc.besoin}</span>
       {bloc.noms.length > 0 && <span className="agenda-bloc-noms">{bloc.noms.join(', ')}</span>}
     </button>
