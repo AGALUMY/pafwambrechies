@@ -5,7 +5,7 @@ import { feuilleDeRoute, mentionDImpression, texteDuContact, type PoleDeFeuille 
 import { Icon } from '../Icon';
 import { dateLongue } from './PlanningDeLAction';
 import { useContactsDesInscrits, type Referent } from './useContactsDesInscrits';
-import type { PlanningEtat } from './usePlanning';
+import type { PlanningEtat } from './vue-du-jour';
 import './feuille-de-route.css';
 
 type Props = { planning: PlanningEtat; actionId: number };

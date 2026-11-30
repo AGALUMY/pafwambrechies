@@ -1,5 +1,6 @@
 import { phraseDuPointage, presenceApres, resumeDuPointage, tranchesAPointer, type Presence } from '../pointage';
-import type { Inscrit, PlanningEtat } from './usePlanning';
+import type { Inscrit } from './usePlanning';
+import type { PlanningEtat } from './vue-du-jour';
 
 /**
  * Le pointage depuis l'ordinateur, le jour J ou après coup : qui est vraiment venu, rangé par

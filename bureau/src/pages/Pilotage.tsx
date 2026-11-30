@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import type { PageProps } from '../App';
 import { useUnread } from '../Discussion';
 import { Icon, Skeleton } from '../Icon';
-import { isOverdue, loadBureau, supabase, today, toast, useAsync, type Action, type Tache } from '../lib';
+import { dernierJourDe, isOverdue, loadBureau, supabase, today, toast, useAsync, type Action, type Tache } from '../lib';
 import { filtreNonTermines } from '../periode';
 import { Chronologie, Equipe, SidePanel, type CalEvent } from './PilotageViews';
 import { Kpi } from '../components/ui/Kpi';
@@ -129,7 +129,7 @@ function ChiffresDuPilotage({ actions, taches, moi }: { actions: Action[]; tache
   const kpi = useMemo(() => {
     const ouvertes = taches.filter((t) => t.statut !== 'Terminé');
     return {
-      aVenir: actions.filter((a) => a.statut !== 'Terminé' && a.date_action >= today()).length,
+      aVenir: actions.filter((a) => a.statut !== 'Terminé' && dernierJourDe(a) >= today()).length,
       enCours: actions.filter((a) => a.statut === 'En cours').length,
       bloque: actions.filter((a) => a.statut === 'Bloqué').length,
       retard: ouvertes.filter((t) => isOverdue(t.echeance, t.statut)).length,

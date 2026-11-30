@@ -1,5 +1,5 @@
 import { billetsDeLaPersonne, libelleDeTranche } from '../creneaux';
-import type { PlanningEtat } from './usePlanning';
+import type { PlanningEtat } from './vue-du-jour';
 
 type Props = { planning: PlanningEtat; moi: string; dureeMinutes: number };
 

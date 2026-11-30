@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { Avatar, Empty, Icon } from '../Icon';
-import { ACTION_STATUTS, daysUntil, dueLabel, isOverdue, nameOf, today, type Action, type BureauMember, type Tache } from '../lib';
+import { ACTION_STATUTS, daysUntil, dernierJourDe, dueLabel, isOverdue, nameOf, today, type Action, type BureauMember, type Tache } from '../lib';
 
 export type ViewProps = {
   actions: Action[]; taches: Tache[]; members: BureauMember[]; me: string;
@@ -89,7 +89,7 @@ export function SidePanel({ taches, actions, members, me, onToggle, onOpen, even
   const actionOf = (id: number) => actions.find((a) => a.id === id);
   // Les 30 prochains jours : actions du bureau et événements de l'agenda, mêlés par date.
   const horizon = [
-    ...actions.filter((a) => a.statut !== 'Terminé' && a.date_action >= today()).map((a) => ({ k: 'a' + a.id, date: a.date_action, text: `${a.emoji || '📌'} ${a.titre}`, open: () => onOpen(a.id) })),
+    ...actions.filter((a) => a.statut !== 'Terminé' && dernierJourDe(a) >= today()).map((a) => ({ k: 'a' + a.id, date: a.date_action, text: `${a.emoji || '📌'} ${a.titre}`, open: () => onOpen(a.id) })),
     ...events.map((e) => ({ k: 'e' + e.id, date: e.date, text: e.titre, open: () => { location.hash = `evenements?id=${e.id}`; } })),
   ].filter((i) => daysUntil(i.date) <= 30).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8);
   return (
@@ -131,8 +131,8 @@ export function Chronologie({ actions, taches, members, onOpen, onToggle, onAddT
   const open = actions.filter((a) => a.statut !== 'Terminé').sort((a, b) => a.date_action.localeCompare(b.date_action));
   const groups: { title: string; tone?: string; items: Action[] }[] = [];
   const push = (title: string, items: Action[], tone?: string) => items.length && groups.push({ title, items, tone });
-  push('En retard', open.filter((a) => a.date_action < today()), 'bad');
-  const soon = open.filter((a) => a.date_action >= today() && daysUntil(a.date_action) <= 14);
+  push('En retard', open.filter((a) => dernierJourDe(a) < today()), 'bad');
+  const soon = open.filter((a) => dernierJourDe(a) >= today() && daysUntil(a.date_action) <= 14);
   push('Dans les deux semaines', soon, 'brand');
   const rest = open.filter((a) => daysUntil(a.date_action) > 14);
   for (const key of [...new Set(rest.map((a) => a.date_action.slice(0, 7)))]) push(monthLabel(key), rest.filter((a) => a.date_action.startsWith(key)));
@@ -143,10 +143,10 @@ export function Chronologie({ actions, taches, members, onOpen, onToggle, onAddT
     const openT = list.filter((t) => t.statut !== 'Terminé');
     const late = openT.filter((t) => isOverdue(t.echeance, t.statut)).length;
     const isOpen = expanded.has(a.id) || (openT.length > 0 && openT.length <= 3);
-    const d = daysUntil(a.date_action);
+    const d = daysUntil(dernierJourDe(a));
     return (
       <article className={'tl-item' + (a.statut === 'Terminé' ? ' is-done' : '')}>
-        <div className={'tl-date' + (d < 0 && a.statut !== 'Terminé' ? ' late' : '')}><b>{dayNum(a.date_action)}</b><span>{monthShort(a.date_action)}</span></div>
+        <div className={'tl-date' + (d < 0 && a.statut !== 'Terminé' ? ' late' : '')}><b>{dayNum(a.date_action)}{a.date_fin ? `–${dayNum(a.date_fin)}` : ''}</b><span>{monthShort(a.date_action)}</span></div>
         <div className="tl-card">
           <div className="tl-row">
             <ActionTitle a={a} onOpen={onOpen} unread={unread?.get(a.id)} />
