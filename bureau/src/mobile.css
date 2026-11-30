@@ -58,12 +58,15 @@
   .chat-panel { width: 100vw; height: 100dvh; }
 
   /* Formulaires : 16 px évite que l'iPhone zoome à chaque champ ; un champ par ligne. */
-  input, select, textarea { font-size: 16px; }
+  /* !important : les petits champs (.inline, .status) ont leur propre taille, plus précise. */
+  input, select, textarea { font-size: 16px !important; }
+  /* Pas de zoom au double toucher : la page reste toujours à sa taille normale (demande d'Andy). */
+  html { touch-action: manipulation; }
   .form-row > * { min-width: 100%; } .form-row > .w-emoji { min-width: 0; }
   .form-row:has(> .w-emoji) > * { min-width: 0; } /* l'icône reste à côté du titre */
   .add-one { grid-template-columns: minmax(0, 1fr); }
 
   /* Les tableaux défilent dans leur carte, la page ne bouge pas. */
-  .card.flush, .card:has(> table) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .card.flush, .card:has(> table) { -webkit-overflow-scrolling: touch; }
   table { font-size: 13px; }
 }
