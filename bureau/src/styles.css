@@ -677,3 +677,7 @@ input.tache-prevue { padding: 6px 10px; font-size: 13.5px; }
 .evenement-a-relier { display: grid; gap: 10px; }
 .evenement-a-relier p { margin: 0; }
 .evenement-a-relier select { min-height: 44px; }
+/* « Envoyer aussi par e-mail » sous le formulaire d'une actu ou d'un événement. */
+.case-envoi-email { display: flex; align-items: flex-start; gap: 10px; margin-top: 16px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); cursor: pointer; }
+.case-envoi-email input { width: 20px; height: 20px; margin-top: 2px; }
+.case-envoi-email small { display: block; margin-top: 2px; }

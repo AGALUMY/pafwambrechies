@@ -4,6 +4,8 @@ import type { PageProps } from '../App';
 import { Compose } from '../Compose';
 import { Drawer } from '../Drawer';
 import { Empty, Icon, Skeleton } from '../Icon';
+import { CaseEnvoiParEmail, envoyerAussiParEmail, useAdressesDesAdherents } from '../components/ui/CaseEnvoiParEmail';
+import { emailDeLEvenement } from '../envoi-par-email';
 import { daysUntil, fullName, hashParam, loadMembers, supabase, today, toast, useAsync, type Recipient } from '../lib';
 import { compterPresentsParJour, estPasse, estSurPlusieursJours, formatJourCourt, formatPeriode, joursDeLEvenement, resumerJoursChoisis } from '../periode';
 
@@ -185,6 +187,9 @@ function EventDrawer({ e, depuisAction, tenant, onClose, onChanged }: PropsDuFor
   });
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f, v: string | boolean) => setF((s) => ({ ...s, [k]: v }));
+  // Un nouvel événement peut doubler sa notification d'un e-mail à tous les adhérents.
+  const [parEmail, setParEmail] = useState(false);
+  const adresses = useAdressesDesAdherents(!e);
 
   async function save() {
     if (!f.titre.trim() || !f.date) return toast('Le titre et la date sont obligatoires.', 'error');
@@ -197,6 +202,7 @@ function EventDrawer({ e, depuisAction, tenant, onClose, onChanged }: PropsDuFor
     setBusy(false);
     if (error) return toast(error.message, 'error');
     toast(e ? 'Événement modifié' : 'Événement créé');
+    if (!e && parEmail && adresses) await envoyerAussiParEmail(emailDeLEvenement(row), adresses);
     onChanged();
     onClose();
   }
@@ -240,6 +246,7 @@ function EventDrawer({ e, depuisAction, tenant, onClose, onChanged }: PropsDuFor
         </label>
         {f.participation && <p className="muted small">Un rappel est envoyé dans l’application 7 jours puis 2 jours avant à ceux qui n’ont pas répondu.</p>}
       </div>
+      {!e && <CaseEnvoiParEmail coche={parEmail} onChanger={setParEmail} adresses={adresses} />}
     </Drawer>
   );
 }
