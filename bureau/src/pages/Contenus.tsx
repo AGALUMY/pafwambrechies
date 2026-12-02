@@ -4,7 +4,9 @@ import type { PageProps } from '../App';
 import { categoriesUtilisees, reprendreCategorieExistante } from '../categories-libres';
 import { COLLECTIONS, withConfig, type Collection, type Field, type Row, type Values } from '../collections';
 import { ChampCategorie } from '../components/ui/ChampCategorie';
+import { CaseEnvoiParEmail, envoyerAussiParEmail, useAdressesDesAdherents } from '../components/ui/CaseEnvoiParEmail';
 import { ChampPhoto } from '../components/ui/ChampPhoto';
+import { emailDeLActu } from '../envoi-par-email';
 import { PersonnesDeLEntreprise } from './PersonnesDeLEntreprise';
 import { Drawer } from '../Drawer';
 import { Empty, Icon, Skeleton } from '../Icon';
@@ -108,6 +110,10 @@ function ItemDrawer({ c, row, prerempli, tenant, categories, onClose, onChanged 
   const [v, setV] = useState<Values>(() => ({ ...c.defaults(), ...(prerempli ?? {}), ...(row ? c.toValues(row) : {}) }));
   const [busy, setBusy] = useState(false);
   const set = (k: string, val: string) => setV((s) => ({ ...s, [k]: val }));
+  // Une nouvelle actu peut doubler sa notification d'un e-mail à tous les adhérents.
+  const peutEnvoyerParEmail = c.key === 'actus' && !row;
+  const [parEmail, setParEmail] = useState(false);
+  const adresses = useAdressesDesAdherents(peutEnvoyerParEmail);
 
   async function save() {
     const missing = c.fields.find((f) => f.required && !v[f.key]?.trim());
@@ -125,6 +131,9 @@ function ItemDrawer({ c, row, prerempli, tenant, categories, onClose, onChanged 
     if (res.error) return toast(res.error.message, 'error');
     if (!res.data?.length) return toast('Modification refusée : réservée au bureau et aux administrateurs.', 'error');
     toast(row ? 'Modifications enregistrées' : 'Publié');
+    if (peutEnvoyerParEmail && parEmail && adresses && v.statut !== 'en_attente') {
+      await envoyerAussiParEmail(emailDeLActu({ titre: v.titre ?? '', excerpt: v.excerpt, contenu: v.contenu, date_evenement: v.date_evenement || null }), adresses);
+    }
     onChanged();
     onClose();
   }
@@ -156,6 +165,7 @@ function ItemDrawer({ c, row, prerempli, tenant, categories, onClose, onChanged 
           </div>
         ))}
       </div>
+      {peutEnvoyerParEmail && <CaseEnvoiParEmail coche={parEmail} onChanger={setParEmail} adresses={adresses} />}
       {c.key === 'annuaire' && row && <PersonnesDeLEntreprise fiche={row} />}
     </Drawer>
   );

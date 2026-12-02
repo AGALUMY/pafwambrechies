@@ -73,9 +73,13 @@ function PlanningDUneAction({ actionId, moi, estFeuille, jourDeLAdresse }: Props
   return (
     <div className="page-planning">
       <EnteteDeLaPage planning={planning} actionId={actionId} relance={relance} />
-      <div className="seg affichage-planning" role="group" aria-label="Affichage">
-        <button className={estEnAgenda ? '' : 'on'} aria-pressed={!estEnAgenda} onClick={() => setEstEnAgenda(false)}>Jour par jour</button>
-        <button className={estEnAgenda ? 'on' : ''} aria-pressed={estEnAgenda} onClick={() => setEstEnAgenda(true)}>Agenda de tous les jours</button>
+      <div className="affichage-planning" role="group" aria-label="Affichage du planning">
+        <button className={estEnAgenda ? '' : 'on'} aria-pressed={!estEnAgenda} onClick={() => setEstEnAgenda(false)}>
+          <Icon name="list" size={18} /> Jour par jour
+        </button>
+        <button className={estEnAgenda ? 'on' : ''} aria-pressed={estEnAgenda} onClick={() => setEstEnAgenda(true)}>
+          <Icon name="columns" size={18} /> Agenda de tous les jours
+        </button>
       </div>
       {estEnAgenda
         ? <AgendaDesJours planning={planning} moi={moi} onOuvrirJour={(j) => { setJourChoisi(j); setEstEnAgenda(false); }} />
