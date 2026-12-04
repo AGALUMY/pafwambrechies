@@ -10,7 +10,9 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { LinkedText } from '@/components/ui/linked-text';
 import { Text } from '@/components/ui/text';
 import { nomsDesContacts } from '@/lib/contacts-fiche';
-import { useAnnuaire, useColleguesDeLaFiche } from '@/lib/data';
+import { offerValidity } from '@/lib/format';
+import { useAnnuaire, useColleguesDeLaFiche, useOffres } from '@/lib/data';
+import { offresDeLEntreprise } from '@/lib/offres-du-commercant';
 import { useContentMenu } from '@/lib/moderation';
 import { useMember } from '@/lib/session';
 import { useTenantConfig } from '@/lib/tenant-config';
@@ -62,6 +64,7 @@ export default function CommercantScreen() {
       </View>
       {!!m.description && <LinkedText>{m.description}</LinkedText>}
       <CoordonneesDeLaFiche fiche={m} />
+      <OffresDeLaFiche nomEntreprise={m.nom_entreprise} />
       {!!m.user_id && m.user_id !== profile.id && (
         <ListSection>
           <ListRow
@@ -75,6 +78,27 @@ export default function CommercantScreen() {
         <Button title="Modifier ma fiche" icon="camera" variant="secondary" onPress={() => router.push('/plus/ma-fiche')} />
       )}
     </ScrollView>
+  );
+}
+
+/** « Ses offres » : les offres en cours de l'entreprise, le pendant de « Voir la fiche du commerçant ». */
+function OffresDeLaFiche({ nomEntreprise }: { nomEntreprise: string | null }) {
+  const { modules } = useTenantConfig();
+  const offres = useOffres();
+  const sesOffres = offresDeLEntreprise(offres.data ?? [], nomEntreprise);
+  if (!modules.offres || !sesOffres.length) return null;
+  return (
+    <ListSection title={sesOffres.length > 1 ? 'Ses offres' : 'Son offre'}>
+      {sesOffres.map((offre) => (
+        <ListRow
+          key={offre.id}
+          icon="tag"
+          title={offre.titre}
+          subtitle={offre.tag ?? offerValidity(offre.expiration)}
+          onPress={() => router.push({ pathname: '/offres/[id]', params: { id: String(offre.id) } })}
+        />
+      ))}
+    </ListSection>
   );
 }
 
