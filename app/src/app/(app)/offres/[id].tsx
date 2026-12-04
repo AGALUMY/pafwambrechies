@@ -9,7 +9,8 @@ import { Text } from '@/components/ui/text';
 import { useContentMenu } from '@/lib/moderation';
 import { useMember } from '@/lib/session';
 import { useAnnuaire, useOffres } from '@/lib/data';
-import { offerValidity, searchable } from '@/lib/format';
+import { offerValidity } from '@/lib/format';
+import { estOffreDeLEntreprise } from '@/lib/offres-du-commercant';
 import { useTenantConfig } from '@/lib/tenant-config';
 import { useTheme } from '@/theme';
 
@@ -38,8 +39,8 @@ export default function OffreScreen() {
     );
   }
 
-  // Offers name the merchant as free text: link to the directory when it matches.
-  const merchant = annuaire.data?.find((m) => searchable(m.nom_entreprise) === searchable(o.commercant));
+  // L'offre nomme son commerçant en texte libre : lien vers l'annuaire quand le nom correspond.
+  const merchant = annuaire.data?.find((m) => estOffreDeLEntreprise(o.commercant, m.nom_entreprise));
 
   return (
     <FullScreenDetail
