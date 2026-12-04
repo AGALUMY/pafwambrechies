@@ -7,6 +7,7 @@ import { ChampCategorie } from '../components/ui/ChampCategorie';
 import { CaseEnvoiParEmail, envoyerAussiParEmail, useAdressesDesAdherents } from '../components/ui/CaseEnvoiParEmail';
 import { ChampPhoto } from '../components/ui/ChampPhoto';
 import { emailDeLActu } from '../envoi-par-email';
+import { OffresDeLaFiche } from './OffresDeLaFiche';
 import { PersonnesDeLEntreprise } from './PersonnesDeLEntreprise';
 import { Drawer } from '../Drawer';
 import { Empty, Icon, Skeleton } from '../Icon';
@@ -37,7 +38,7 @@ export function Contenus({ kind, profile }: PageProps & { kind: keyof typeof COL
   const [q, setQ] = useState('');
   // Une actu préparée ailleurs (« Merci aux bénévoles » depuis un planning) : #actus?nouveau=1&titre=…&contenu=…
   const [prerempli] = useState(() => (hashParam('nouveau') ? { titre: hashParam('titre') ?? '', contenu: hashParam('contenu') ?? '' } : null));
-  const [open, setOpen] = useState<number | 'new' | null>(prerempli ? 'new' : null);
+  const [open, setOpen] = useOuverture(prerempli ? 'new' : null);
   // L'adresse redevient #actus : recharger la page ne rouvre pas le formulaire prérempli.
   useEffect(() => { if (prerempli) history.replaceState(null, '', `#${kind}`); }, [prerempli, kind]);
 
@@ -73,6 +74,21 @@ export function Contenus({ kind, profile }: PageProps & { kind: keyof typeof COL
       )}
     </>
   );
+}
+
+/**
+ * L'élément ouvert. #offres?id=12 l'ouvre directement (« Ses offres » dans une fiche de
+ * l'annuaire) ; la page peut déjà être affichée, d'où l'écoute du changement d'adresse.
+ */
+function useOuverture(auDepart: 'new' | null) {
+  const etat = useState<number | 'new' | null>(() => Number(hashParam('id')) || auDepart);
+  const setOpen = etat[1];
+  useEffect(() => {
+    const surChangement = () => { const id = Number(hashParam('id')); if (id) setOpen(id); };
+    addEventListener('hashchange', surChangement);
+    return () => removeEventListener('hashchange', surChangement);
+  }, [setOpen]);
+  return etat;
 }
 
 const estAValider = (r: Row) => r.statut === 'en_attente';
@@ -166,6 +182,7 @@ function ItemDrawer({ c, row, prerempli, tenant, categories, onClose, onChanged 
         ))}
       </div>
       {peutEnvoyerParEmail && <CaseEnvoiParEmail coche={parEmail} onChanger={setParEmail} adresses={adresses} />}
+      {c.key === 'annuaire' && row && <OffresDeLaFiche fiche={row} />}
       {c.key === 'annuaire' && row && <PersonnesDeLEntreprise fiche={row} />}
     </Drawer>
   );
