@@ -681,3 +681,5 @@ input.tache-prevue { padding: 6px 10px; font-size: 13.5px; }
 .case-envoi-email { display: flex; align-items: flex-start; gap: 10px; margin-top: 16px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); cursor: pointer; }
 .case-envoi-email input { width: 20px; height: 20px; margin-top: 2px; }
 .case-envoi-email small { display: block; margin-top: 2px; }
+.offres-de-la-fiche { margin-top: 22px; display: grid; gap: 10px; }
+.offres-de-la-fiche a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
