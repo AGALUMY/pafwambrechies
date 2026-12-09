@@ -1,5 +1,6 @@
 /* La page des tâches d'une action, par étapes (pages/PageTaches.tsx). */
-.page-taches { display: grid; gap: 18px; max-width: 1240px; }
+.page-taches { display: grid; gap: 18px; max-width: 1240px; min-width: 0; container-type: inline-size; }
+.etape { min-width: 0; }
 .taches-tete { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
 .taches-tete h1 { margin: 0; }
 .planning-phrase em { font-style: normal; color: var(--bad); }
@@ -84,7 +85,6 @@ button.mini:hover { border-color: var(--brand); color: var(--brand); }
 .ajout-etape input { flex: 1; }
 
 @media (max-width: 900px) {
-  .colonnes-taches { grid-template-columns: 1fr; }
   .etape-tete { flex-wrap: wrap; gap: 4px 12px; }
   .etape-titre { flex-wrap: wrap; row-gap: 2px; }
   .etape-avancement { order: 3; flex: 1 1 100%; padding: 0 10px 6px 36px; }
@@ -92,4 +92,33 @@ button.mini:hover { border-color: var(--brand); color: var(--brand); }
 @media (prefers-reduced-motion: reduce) {
   .carte-tache.faite { animation: none; }
   .carte-tache, .etape-avancement .barre i { transition: none; }
+}
+
+/* La page d'une action : les tâches à gauche, ses infos et sa discussion à droite (pages/PageAction.tsx). */
+.page-action { display: grid; gap: 18px; container-type: inline-size; }
+.page-action-titre { display: flex; align-items: center; gap: 12px; }
+.page-action-titre .emoji-box { width: 48px; height: 48px; font-size: 24px; }
+.page-action .pill { display: inline-block; margin-top: 8px; }
+.page-action-outils { display: flex; align-items: center; gap: 12px; }
+.page-action-colonnes { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+.page-action-cote { display: grid; gap: 14px; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; padding-bottom: 4px; }
+.carte-cote { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1); padding: 16px; }
+.carte-cote h2 { margin: 0 0 12px; font-family: var(--display); font-size: 16px; }
+.carte-cote .section-head h2 { margin: 0; }
+/* Les blocs repris du panneau latéral (événement, planning) perdent leur séparateur de panneau. */
+.carte-cote .drawer-section { margin: 0; padding: 0; border: 0; }
+.carte-cote .form-row > * { min-width: 100%; }
+.carte-cote .form-row > .w-emoji { min-width: 0; }
+.carte-cote .form-row > .w-emoji + .grow { min-width: 0; }
+.taches-barre { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.taches-barre h2 { margin: 0; font-family: var(--display); font-size: 20px; }
+.page-action-colonnes .colonnes-taches { gap: 10px; }
+
+/* Selon la place réelle (la discussion du bureau ouverte à droite en prend beaucoup), pas l'écran. */
+@container (max-width: 1040px) {
+  .page-action-colonnes { grid-template-columns: 1fr; }
+  .page-action-cote { position: static; max-height: none; overflow: visible; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
+}
+@container (max-width: 640px) {
+  .colonnes-taches { grid-template-columns: 1fr; }
 }

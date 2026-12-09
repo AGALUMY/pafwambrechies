@@ -43,7 +43,7 @@ export function useTachesParEtapes(actionId: number, tenant: string) {
     enregistrer(supabase.from('taches').update(changement).in('id', lesLignes(tache)));
 
   return {
-    ...donnees, estCharge: !!donnees, erreur: charge.error,
+    ...donnees, estCharge: !!donnees, erreur: charge.error, recharger: charge.reload,
     rangees: donnees ? rangerLesTaches(donnees.taches, donnees.etapes) : [],
 
     /** Sans date choisie, la tâche prend celle de son étape : les rappels partent quand même. */

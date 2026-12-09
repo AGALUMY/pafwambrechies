@@ -155,7 +155,7 @@ function EnteteDeLaPage({ planning, actionId, relance }: PropsDEntete) {
   return (
     <header className="planning-tete">
       <div>
-        <p className="planning-fil"><a href="#pilotage">Pilotage</a> › <a href={`#pilotage?action=${actionId}`}>{titre}</a> › Planning</p>
+        <p className="planning-fil"><a href="#pilotage">Pilotage</a> › <a href={`#action?id=${actionId}`}>{titre}</a> › Planning</p>
         <h1>Planning · {action?.titre ?? 'Action'}</h1>
         {estPret && estPassee && (
           <p className="planning-phrase">{nbJours > 1 ? 'Les journées sont passées.' : 'La journée est passée.'} {inscrits ? phraseDuPointage(resumeDuPointage(planning.inscrits)) : 'Personne ne s’était inscrit.'}</p>

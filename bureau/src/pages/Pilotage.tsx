@@ -43,7 +43,6 @@ export function Pilotage({ profile }: PageProps) {
   if (data.loading && !data.data) return <div className="card"><Skeleton lines={6} /></div>;
   if (data.error) return <p className="error">{data.error}</p>;
   const all = data.data!;
-  const actionOf = (id: number) => all.actions.find((a) => a.id === id);
 
   // « Moi uniquement » : mes tâches, et les actions dont je suis référent ou où j'ai une tâche.
   const taches = onlyMe ? all.taches.filter((t) => t.responsable === profile.id) : all.taches;
@@ -103,18 +102,7 @@ export function Pilotage({ profile }: PageProps) {
         <SidePanel {...props} actions={all.actions} taches={all.taches} events={agenda.data ?? []} sansMesTaches={view === 'equipe' && all.actions.length > 0} />
       </div>
 
-      {open !== null && (
-        <FicheAction
-          action={open === 'new' ? null : actionOf(open) ?? null}
-          depart={depart}
-          taches={open === 'new' ? [] : all.taches.filter((t) => t.action_id === open)}
-          members={all.members}
-          profile={profile}
-          onClose={fermerLaFiche}
-          onChanged={data.reload}
-          onCreee={setOpen}
-        />
-      )}
+      {open === 'new' && <FicheAction depart={depart} members={all.members} profile={profile} onClose={fermerLaFiche} onChanged={data.reload} />}
       {aRepondre && (
         // Une proposition acceptée a pu créer une action ou des événements : le Pilotage se relit.
         <FenetreDeProposition proposition={aRepondre} etat={propositions}

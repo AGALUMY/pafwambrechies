@@ -15,7 +15,7 @@ import { Moderation } from './pages/Moderation';
 import { SentOverlay } from './Compose';
 import { ChatPanel, useUnread } from './Discussion';
 import { PagePlanning } from './pages/PagePlanning';
-import { PageTaches } from './pages/PageTaches';
+import { PageAction } from './pages/PageAction';
 import { Overview } from './pages/Overview';
 import { Pilotage } from './pages/Pilotage';
 import { Reglages } from './pages/Reglages';
@@ -36,7 +36,9 @@ const PAGES: Page[] = [
   { path: 'accueil', label: 'Vue d’ensemble', icon: 'home', sub: 'L’essentiel de votre association en un coup d’œil', el: Overview },
   { path: 'pilotage', label: 'Pilotage', icon: 'tasks', sub: 'Les actions du bureau et la liste des choses à faire', el: Pilotage },
   { path: 'planning', label: 'Planning', icon: 'tasks', sub: '', el: PagePlanning, cache: true, enTetePropre: true },
-  { path: 'taches', label: 'Tâches', icon: 'tasks', sub: '', el: PageTaches, cache: true, enTetePropre: true },
+  { path: 'action', label: 'Action', icon: 'tasks', sub: '', el: PageAction, cache: true, enTetePropre: true },
+  // Ancienne adresse des tâches seules : la page de l'action, qui les contient.
+  { path: 'taches', label: 'Tâches', icon: 'tasks', sub: '', el: PageAction, cache: true, enTetePropre: true },
   { path: 'adherents', label: 'Adhérents', icon: 'users', sub: 'Qui fait partie de l’association, leurs rôles et leur accès à l’app', el: Adherents, section: 'Association' },
   { path: 'benevoles', label: 'Bénévoles', icon: 'tasks', sub: 'Qui a aidé combien de fois, pour l’assemblée générale ou pour remercier les plus présents', el: BilanDesBenevoles },
   { path: 'engagement', label: 'Engagement', icon: 'pulse', sub: 'Qui ouvre l’app, lit, réagit et propose, pour savoir avec qui reprendre contact', el: Engagement },
