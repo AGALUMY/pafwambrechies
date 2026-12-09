@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { decalerLaDate, ecartEnJours, joursAAligner } from '../jours';
-import { lignesDeLaNouvelleTache } from '../taches-groupees';
 import { supabase, today, toast, type Action, type Tache } from '../lib';
 import {
   decalerLesTaches, type BrouillonAction, type Priorite, type TacheBrouillon,
@@ -18,8 +17,6 @@ const DELAI_ENREGISTREMENT_MS = 700;
 /** date_fin vide : l'action tient en un jour. */
 /** evenement_id : l'événement de l'agenda relié à l'action (supabase/action_evenement.sql), ou null. */
 export type ChampsAction = { emoji: string; titre: string; date_action: string; date_fin: string; referent: string; statut: Action['statut']; budget: string; evenement_id: number | null };
-/** responsables : une ou plusieurs personnes (une tâche que chacun doit faire), ou aucune. */
-export type NouvelleTache = { libelle: string; responsables: string[]; echeance: string; priorite: Priorite };
 
 const valeursAEnregistrer = (f: ChampsAction) => ({
   emoji: f.emoji.trim() || null, titre: f.titre.trim(), date_action: f.date_action,
@@ -82,27 +79,6 @@ async function creerActionAvecTaches(champs: ChampsAction, tachesPrevues: TacheB
   if (ajout.error) toast(`Action créée, mais les tâches n’ont pas pu être ajoutées : ${ajout.error.message}`, 'error');
   else toast(taches.length ? `Action créée avec ${taches.length} tâche${taches.length > 1 ? 's' : ''}` : 'Action créée');
   return id;
-}
-
-/** Ajouter, modifier, supprimer une tâche d'une action déjà créée : chaque geste s'enregistre aussitôt. */
-function useTachesDeLAction(id: number | null, tenant: string, onChanged: () => void) {
-  async function surLesTaches(requete: PromiseLike<{ error: { message: string } | null }>) {
-    const { error } = await requete;
-    if (error) return toast(error.message, 'error');
-    onChanged();
-  }
-  return {
-    ajouterTache: (t: NouvelleTache) => surLesTaches(supabase.from('taches').insert(lignesDeLaNouvelleTache(
-      { action_id: id, tenant_id: tenant, libelle: t.libelle.trim(), echeance: t.echeance || null, priorite: t.priorite },
-      t.responsables, crypto.randomUUID()))),
-    modifierTache: (t: Tache, changement: Partial<Tache>) => surLesTaches(supabase.from('taches').update(changement).eq('id', t.id)),
-    /** Une tâche à plusieurs : l'échéance ou la priorité changent pour tout le monde. */
-    modifierLesTaches: (lignes: Tache[], changement: Partial<Tache>) => surLesTaches(supabase.from('taches').update(changement).in('id', lignes.map((t) => t.id))),
-    supprimerTache: (t: Tache) => surLesTaches(supabase.from('taches').delete().eq('id', t.id)),
-    supprimerLesTaches: (lignes: Tache[]) => {
-      if (confirm(`Supprimer « ${lignes[0].libelle} » pour les ${lignes.length} personnes ?`)) surLesTaches(supabase.from('taches').delete().in('id', lignes.map((t) => t.id)));
-    },
-  };
 }
 
 type Options = {
@@ -182,7 +158,6 @@ export function useFicheAction({ action, depart, moi, tenant, onChanged, onClose
     onClose();
   }
 
-  const taches = useTachesDeLAction(id, tenant, onChanged);
 
   async function fermer() {
     const brouillonEntame = !id && (champs.titre.trim() !== '' || tachesPrevues.length > 0);
@@ -194,7 +169,7 @@ export function useFicheAction({ action, depart, moi, tenant, onChanged, onClose
 
   return {
     id, champs, modifier, tachesPrevues, creer, supprimer,
-    ...taches, fermer, enCours, etat,
+    fermer, enCours, etat,
   };
 }
 

@@ -38,7 +38,7 @@ export function FicheAction({ action, depart, taches, members, profile, onClose,
       footer={<PiedDeFiche fiche={fiche} />}>
       <ChampsDeLAction fiche={fiche} members={members} />
       {id
-        ? <TachesDeLAction fiche={fiche} taches={taches} members={members} moi={profile.id} />
+        ? <TachesDeLAction actionId={id} taches={taches} />
         : <TachesDuModele nombre={fiche.tachesPrevues.length} />}
       {id && <EvenementDeLAction fiche={fiche} />}
       {id && <PlanningDeLAction actionId={id} />}
