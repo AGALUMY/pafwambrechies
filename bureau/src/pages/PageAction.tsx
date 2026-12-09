@@ -1,5 +1,8 @@
+import { useState, type ReactNode } from 'react';
+
 import type { PageProps } from '../App';
-import { Thread } from '../Discussion';
+import { Thread, useUnread } from '../Discussion';
+import { Drawer } from '../Drawer';
 import { Icon, Skeleton } from '../Icon';
 import { hashParam, isOverdue, type Action, type BureauMember } from '../lib';
 import { EvenementDeLAction } from './EvenementDeLAction';
@@ -7,7 +10,7 @@ import { ChampsDeLAction } from './FicheAction';
 export { adresseDeLAction } from './FicheAction';
 import { TachesParEtapes, toutesLesTaches } from './PageTaches';
 import { TONE } from './PilotageViews';
-import { PlanningDeLAction } from './PlanningDeLAction';
+import { adresseDuPlanning } from './PlanningDeLAction';
 import { useFicheAction, type FicheActionEtat } from './useFicheAction';
 import { useTachesParEtapes, type TachesParEtapes as EtatDesTaches } from './useTachesParEtapes';
 
@@ -40,9 +43,14 @@ function ActionEnPleinePage({ action, members, page, profile }: Props) {
     action, depart: null, moi: profile.id, tenant: profile.tenant_id,
     onChanged: page.recharger, onClose: () => { location.hash = '#pilotage'; }, onCreee: () => undefined,
   });
+  const [discussionOuverte, setDiscussionOuverte] = useState(false);
   return (
     <div className="page-action">
-      <EnTeteDeLAction fiche={fiche} page={page} />
+      <EnTeteDeLAction fiche={fiche} page={page}>
+        <a className="button ghost" href={adresseDuPlanning(action.id)}><Icon name="calendar" size={15} /> Planning des présences</a>
+        <BoutonDeDiscussion actionId={action.id} tenant={profile.tenant_id} estOuverte={discussionOuverte} onBasculer={() => setDiscussionOuverte(!discussionOuverte)} />
+        <button className="ghost danger" onClick={fiche.supprimer}><Icon name="trash" size={15} /> Supprimer</button>
+      </EnTeteDeLAction>
       <div className="page-action-colonnes">
         <TachesParEtapes page={page} moi={profile.id} />
         <aside className="page-action-cote">
@@ -51,29 +59,45 @@ function ActionEnPleinePage({ action, members, page, profile }: Props) {
             <ChampsDeLAction fiche={fiche} members={members} />
           </section>
           <section className="carte-cote"><EvenementDeLAction fiche={fiche} /></section>
-          <section className="carte-cote"><PlanningDeLAction actionId={action.id} /></section>
-          <section className="carte-cote" aria-labelledby="titre-discussion">
-            <div className="section-head"><h2 id="titre-discussion">Discussion</h2><span className="muted small">Bureau uniquement</span></div>
-            <Thread profile={profile} actionId={action.id} placeholder={`Écrire à propos de « ${fiche.champs.titre || 'cette action'} »…`} />
-          </section>
         </aside>
       </div>
+      {discussionOuverte && (
+        // Un volet par-dessus la page, comme l'ancienne fiche : on discute sans perdre les tâches de vue.
+        <Drawer title="Discussion" subtitle="Bureau uniquement" onClose={() => setDiscussionOuverte(false)}>
+          <Thread profile={profile} actionId={action.id} placeholder={`Écrire à propos de « ${fiche.champs.titre || 'cette action'} »…`} />
+        </Drawer>
+      )}
     </div>
   );
 }
 
+type PropsDuBouton = { actionId: number; tenant: string; estOuverte: boolean; onBasculer: () => void };
+
+/** Ouvre ou ferme la discussion de l'action ; une pastille dit combien de messages restent à lire. */
+function BoutonDeDiscussion({ actionId, tenant, estOuverte, onBasculer }: PropsDuBouton) {
+  const nonLus = useUnread(tenant).get(actionId) ?? 0;
+  return (
+    <button className={estOuverte ? 'primary' : 'ghost'} aria-pressed={estOuverte} onClick={onBasculer}>
+      <Icon name="chat" size={15} /> Discussion{nonLus > 0 && <span className="unread" aria-label={`${nonLus} non lus`}>{nonLus}</span>}
+    </button>
+  );
+}
+
 /** Le titre, le statut, une phrase qui dit où en sont les tâches, et l'enregistrement automatique. */
-function EnTeteDeLAction({ fiche, page }: { fiche: FicheActionEtat; page: EtatDesTaches }) {
+function EnTeteDeLAction({ fiche, page, children }: { fiche: FicheActionEtat; page: EtatDesTaches; children: ReactNode }) {
   const { champs } = fiche;
   const taches = toutesLesTaches(page.rangees);
   const aFaire = taches.filter((t) => !t.estTerminee);
   const enRetard = aFaire.filter((t) => isOverdue(t.modele.echeance, 'À faire')).length;
   return (
-    <header className="taches-tete">
+    // Un bandeau qui reste en haut quand on fait défiler les tâches : le planning et la discussion restent à portée.
+    <header className="taches-tete page-action-bandeau">
       <div>
         <p className="planning-fil"><a href="#pilotage">Pilotage</a> › {champs.titre || 'Action'}</p>
-        <h1 className="page-action-titre"><span className="emoji-box">{champs.emoji || '📌'}</span>{champs.titre || 'Action'}</h1>
-        <span className={'pill ' + TONE[champs.statut]}>{champs.statut}</span>
+        <div className="page-action-ligne-titre">
+          <h1 className="page-action-titre"><span className="emoji-box">{champs.emoji || '📌'}</span>{champs.titre || 'Action'}</h1>
+          <span className={'pill ' + TONE[champs.statut]}>{champs.statut}</span>
+        </div>
         <p className="planning-phrase">
           {!taches.length ? 'Aucune tâche pour l’instant : ajoutez la première dans une étape.'
             : !aFaire.length ? 'Tout est fait. Bravo !'
@@ -81,8 +105,9 @@ function EnTeteDeLAction({ fiche, page }: { fiche: FicheActionEtat; page: EtatDe
         </p>
       </div>
       <div className="page-action-outils">
-        <span className="muted small" aria-live="polite">{fiche.etat === 'a_enregistrer' ? 'Enregistrement…' : fiche.etat === 'enregistre' ? 'Enregistré ✓' : 'Les modifications s’enregistrent toutes seules'}</span>
-        <button className="ghost danger" onClick={fiche.supprimer}><Icon name="trash" size={15} /> Supprimer</button>
+        {/* Tout s'enregistre seul : on ne le dit qu'au moment où ça se passe, le bandeau reste court. */}
+        <span className="muted small" aria-live="polite">{fiche.etat === 'a_enregistrer' ? 'Enregistrement…' : fiche.etat === 'enregistre' ? 'Enregistré ✓' : ''}</span>
+        {children}
       </div>
     </header>
   );

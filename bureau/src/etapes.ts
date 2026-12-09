@@ -82,3 +82,19 @@ export function changementDesPersonnes(lignes: Tache[], voulues: string[], nouve
     lignesGardees: restantes.map((l) => l.id),
   };
 }
+
+/**
+ * Monter (-1) ou descendre (+1) une étape d'un cran : les étapes sont renumérotées 0, 1, 2…
+ * dans le nouvel ordre, pour ne jamais garder deux étapes au même rang.
+ * Renvoie seulement les étapes dont le rang change ; rien si l'étape est déjà au bout.
+ */
+export function ordreApresDeplacement(etapes: Etape[], etapeId: number, sens: -1 | 1): { id: number; ordre: number }[] {
+  const triees = [...etapes].sort((a, b) => a.ordre - b.ordre || a.id - b.id);
+  const position = triees.findIndex((e) => e.id === etapeId);
+  const cible = position + sens;
+  if (position < 0 || cible < 0 || cible >= triees.length) return [];
+  [triees[position], triees[cible]] = [triees[cible], triees[position]];
+  return triees.map((e, rang) => ({ id: e.id, ordre: rang, avant: e.ordre }))
+    .filter((e) => e.ordre !== e.avant)
+    .map(({ id, ordre }) => ({ id, ordre }));
+}

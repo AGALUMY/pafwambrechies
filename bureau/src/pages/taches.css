@@ -97,11 +97,21 @@ button.mini:hover { border-color: var(--brand); color: var(--brand); }
 /* La page d'une action : les tâches à gauche, ses infos et sa discussion à droite (pages/PageAction.tsx). */
 .page-action { display: grid; gap: 18px; container-type: inline-size; }
 .page-action-titre { display: flex; align-items: center; gap: 12px; }
-.page-action-titre .emoji-box { width: 48px; height: 48px; font-size: 24px; }
-.page-action .pill { display: inline-block; margin-top: 8px; }
+.page-action-titre .emoji-box { width: 40px; height: 40px; font-size: 21px; }
+.page-action-ligne-titre { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.page-action-bandeau {
+  position: sticky; top: 0; z-index: 5; margin: -12px -16px 0; padding: 12px 16px;
+  background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line); border-radius: 0 0 var(--r-lg) var(--r-lg);
+}
+.page-action-bandeau .planning-fil { margin: 0 0 4px; }
+.page-action-bandeau .planning-phrase { margin: 4px 0 0; font-size: 15px; }
+.page-action-outils { flex-wrap: wrap; justify-content: flex-end; }
+.page-action-bandeau { align-items: center; }
+.page-action-outils .button, .page-action-outils button { min-height: 44px; }
 .page-action-outils { display: flex; align-items: center; gap: 12px; }
 .page-action-colonnes { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
-.page-action-cote { display: grid; gap: 14px; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; padding-bottom: 4px; }
+.page-action-cote { display: grid; gap: 14px; position: sticky; top: var(--hauteur-bandeau, 132px); max-height: calc(100vh - var(--hauteur-bandeau, 132px) - 16px); overflow-y: auto; padding-bottom: 4px; }
 .carte-cote { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1); padding: 16px; }
 .carte-cote h2 { margin: 0 0 12px; font-family: var(--display); font-size: 16px; }
 .carte-cote .section-head h2 { margin: 0; }
@@ -122,3 +132,7 @@ button.mini:hover { border-color: var(--brand); color: var(--brand); }
 @container (max-width: 640px) {
   .colonnes-taches { grid-template-columns: 1fr; }
 }
+.place-etape { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.place-etape button { justify-content: center; min-height: 44px; }
+/* Sur téléphone, la barre orange reste déjà en haut : le bandeau de l'action défile avec la page. */
+@media (max-width: 860px) { .page-action-bandeau { position: static; margin: 0; padding: 0; background: none; backdrop-filter: none; border: 0; } }

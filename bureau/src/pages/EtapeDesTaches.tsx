@@ -68,11 +68,23 @@ function EnTeteDEtape({ etape, faites, total, estOuverte, onBasculer, page }: Pr
             <label className="champ-bulle">À finir pour le
               <input type="date" value={etape.echeance ?? ''} onChange={(e) => page.modifierEtape(etape, { echeance: e.target.value || null })} />
             </label>
+            <PlaceDeLEtape etape={etape} page={page} />
             <button className="ghost danger" onClick={() => page.supprimerEtape(etape)}><Icon name="trash" size={15} /> Supprimer l’étape</button>
           </Bulle>
         )}
       </span>
     </header>
+  );
+}
+
+/** Monter ou descendre l'étape parmi les autres : la placer où l'on veut, cran par cran. */
+function PlaceDeLEtape({ etape, page }: { etape: Etape; page: TachesParEtapes }) {
+  const rang = page.rangees.findIndex((r) => r.etape.id === etape.id);
+  return (
+    <div className="place-etape" role="group" aria-label="Place de l’étape">
+      <button className="ghost" disabled={rang <= 0} onClick={() => page.deplacerEtape(etape, -1)}><Icon name="up" size={15} /> Monter</button>
+      <button className="ghost" disabled={rang >= page.rangees.length - 1} onClick={() => page.deplacerEtape(etape, 1)}><Icon name="down" size={15} /> Descendre</button>
+    </div>
   );
 }
 

@@ -1,4 +1,4 @@
-import { changementDesPersonnes, changementPourColonne, rangerLesTaches, type Colonne, type Etape } from '../etapes';
+import { changementDesPersonnes, changementPourColonne, ordreApresDeplacement, rangerLesTaches, type Colonne, type Etape } from '../etapes';
 import { loadBureau, supabase, toast, useAsync, type Tache } from '../lib';
 import { lignesDeLaNouvelleTache, type TacheAffichee } from '../taches-groupees';
 
@@ -66,6 +66,9 @@ export function useTachesParEtapes(actionId: number, tenant: string) {
     ajouterEtape: (nom: string) => enregistrer(supabase.from('etapes_action').insert({
       tenant_id: tenant, action_id: actionId, nom, ordre: Math.max(-1, ...(donnees?.etapes ?? []).map((e) => e.ordre)) + 1,
     })),
+    /** Monter (-1) ou descendre (+1) une étape d'un cran parmi les autres. */
+    deplacerEtape: (etape: Etape, sens: -1 | 1) => enregistrer(...ordreApresDeplacement(donnees?.etapes ?? [], etape.id, sens)
+      .map(({ id, ordre }) => supabase.from('etapes_action').update({ ordre }).eq('id', id))),
     /** Les tâches de l'étape ne sont pas supprimées : elles rejoignent l'étape qui colle à leur date. */
     supprimerEtape: (etape: Etape) => {
       if (confirm(`Supprimer l’étape « ${etape.nom} » ? Ses tâches sont gardées et rejoignent une autre étape.`)) {

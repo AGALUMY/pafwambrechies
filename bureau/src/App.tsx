@@ -216,6 +216,8 @@ function Shell({ userId }: { userId: string }) {
   // Sur téléphone, le menu glisse par-dessus la page ; changer de page le referme.
   const [menuOuvert, setMenuOuvert] = useState(false);
   useEffect(() => setMenuOuvert(false), [hash]);
+  // Une nouvelle page s'ouvre en haut, pas à la hauteur où l'on était sur la précédente.
+  useEffect(() => { scrollTo(0, 0); }, [hash]);
   const [chatOpen, setChatOpenState] = useState(initialChat);
   const setChatOpen = (open: boolean) => { setChatOpenState(open); try { localStorage.setItem(CHAT_KEY, open ? '1' : '0'); } catch { /* sans stockage */ } };
   const me = useAsync(async () => {
