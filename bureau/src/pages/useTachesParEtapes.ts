@@ -1,20 +1,26 @@
 import { changementDesPersonnes, changementPourColonne, ordreApresDeplacement, rangerLesTaches, type Colonne, type Etape } from '../etapes';
-import { loadBureau, supabase, toast, useAsync, type Tache } from '../lib';
+import { loadBureau, supabase, toast, useAsync, type BureauMember, type Tache } from '../lib';
 import { lignesDeLaNouvelleTache, type TacheAffichee } from '../taches-groupees';
 
 export type NouvelleTacheDEtape = { libelle: string; responsables: string[]; echeance: string; colonne: Colonne };
 
 async function chargerLesTachesParEtapes(actionId: number) {
-  const [bureau, etapes] = await Promise.all([
+  const [bureau, etapes, adherents] = await Promise.all([
     loadBureau(),
     supabase.from('etapes_action').select('id, action_id, nom, ordre, echeance').eq('action_id', actionId),
+    supabase.rpc('adherents_a_qui_confier'),
   ]);
   if (etapes.error) throw etapes.error;
+  // Les adhérents s'ajoutent à la liste (hors bureau) : on peut leur confier une tâche, ils la
+  // verront alors avec toute l'action dans l'appli (supabase/actions_ouvertes_aux_adherents.sql).
+  const dejaListes = new Set(bureau.members.map((m) => m.id));
+  const enPlus: BureauMember[] = ((adherents.data ?? []) as { id: string; prenom: string | null; nom: string | null }[])
+    .filter((a) => !dejaListes.has(a.id)).map((a) => ({ ...a, is_bureau: false }));
   return {
     action: bureau.actions.find((a) => a.id === actionId) ?? null,
     taches: bureau.taches.filter((t) => t.action_id === actionId),
     etapes: etapes.data as Etape[],
-    members: bureau.members,
+    members: [...bureau.members, ...enPlus],
   };
 }
 

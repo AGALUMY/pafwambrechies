@@ -9,7 +9,7 @@
 
 /* Une étape : carte repliable */
 /* L'étape qui a une bulle ouverte passe devant les suivantes. */
-.etape:has(.bulle) { position: relative; z-index: 20; }
+.etape:has(.bulle) { position: relative; z-index: 4; }
 .etape { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1); }
 .etape-tete { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; }
 .etape-titre { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 48px; padding: 4px 10px; border: 0; background: none; text-align: left; border-radius: var(--r-sm); box-shadow: none; }
@@ -157,3 +157,6 @@ button.mini:hover { border-color: var(--brand); color: var(--brand); }
 .lien-ma-tache { display: grid; gap: 2px; color: inherit; text-decoration: none; min-width: 0; padding: 4px 0; }
 .lien-ma-tache:hover .t-title { text-decoration: underline; }
 .lien-ma-tache .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ajout-adherent { display: grid; gap: 2px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.ajout-adherent input { min-height: 36px; }
+.ajout-adherent button { justify-content: flex-start; min-height: 36px; font-weight: 500; }
