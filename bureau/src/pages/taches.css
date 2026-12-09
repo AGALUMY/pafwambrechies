@@ -117,9 +117,19 @@ button.mini:hover { border-color: var(--brand); color: var(--brand); }
 .carte-cote .section-head h2 { margin: 0; }
 /* Les blocs repris du panneau latéral (événement, planning) perdent leur séparateur de panneau. */
 .carte-cote .drawer-section { margin: 0; padding: 0; border: 0; }
-.carte-cote .form-row > * { min-width: 100%; }
-.carte-cote .form-row > .w-emoji { min-width: 0; }
-.carte-cote .form-row > .w-emoji + .grow { min-width: 0; }
+/* Colonne étroite et assez courte pour tenir dans la hauteur de l'écran : deux champs par ligne
+   (Du / Au, Statut / Budget), le référent sur toute la largeur, des champs moins hauts. */
+.carte-cote { padding: 14px; }
+.carte-cote h2 { margin-bottom: 8px; }
+.carte-cote .form { gap: 8px; }
+.carte-cote .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.carte-cote .form-row > * { min-width: 0; }
+.carte-cote .form-row:has(> .w-emoji) { grid-template-columns: 64px 1fr; }
+.carte-cote .form-row > :nth-child(3) { grid-column: 1 / -1; }
+.carte-cote label { gap: 4px; }
+.carte-cote input, .carte-cote select { padding-top: 8px; padding-bottom: 8px; min-height: 40px; }
+.carte-cote .section-head { flex-wrap: wrap; gap: 0 8px; margin-bottom: 6px; }
+.carte-cote .evenement-relie { gap: 8px; }
 .taches-barre { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .taches-barre h2 { margin: 0; font-family: var(--display); font-size: 20px; }
 .page-action-colonnes .colonnes-taches { gap: 10px; }
