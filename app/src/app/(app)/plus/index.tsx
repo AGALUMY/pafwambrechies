@@ -19,6 +19,7 @@ import { useMargeDeLecture } from '@/components/zone-de-lecture';
 import { useEspaceSousOnglets } from '@/hooks/use-espace-sous-onglets';
 import { useMesTaches } from '@/hooks/use-mes-taches';
 import { phraseDeMesTaches } from '@/lib/mes-taches';
+import { useMesActionsDEquipe } from '@/lib/actions-d-equipe';
 
 // Three kinds of things, kept apart: what the association offers beyond the tabs ("Communauté",
 // in its color), the member's own settings ("Mon espace", in grey, opened by their name), and the
@@ -27,11 +28,9 @@ export default function PlusScreen() {
   const espaceSousOnglets = useEspaceSousOnglets();
   const marges = useMargeDeLecture();
   const { profile, isBureau, isPlatformAdmin, branding } = useMember();
-  const { modules } = useTenantConfig();
   const bandStyle = useBandListStyle();
   const name = fullName(profile.prenom, profile.nom) || profile.email || 'Mon compte';
   const unread = useBureauUnread();
-  const { colors } = useTheme();
   return (
     <ScrollView style={bandStyle} contentInsetAdjustmentBehavior="never" contentContainerStyle={{ paddingBottom: espaceSousOnglets - 40, paddingLeft: marges.gauche, paddingRight: marges.droite }}>
       <BrandBand dansLaListe title="Plus" subtitle="Mon espace">
@@ -44,42 +43,7 @@ export default function PlusScreen() {
 
         <SectionCommunaute />
 
-        <ListSection title="Mon espace" fond={colors.fondEspace}>
-          {modules.annuaire && (
-            <ListRow
-              neutral
-              icon="people"
-              title="Ma fiche annuaire"
-              subtitle="Photo, coordonnées, description"
-              onPress={() => router.push('/plus/ma-fiche')}
-            />
-          )}
-          <ListRow
-            neutral
-            icon="newspaper"
-            title="Mes actus"
-            subtitle="Proposer une actu aux adhérents"
-            onPress={() => router.push('/plus/mes-actus')}
-          />
-          {modules.offres && (
-            <ListRow
-              neutral
-              icon="tag"
-              title="Mes offres"
-              subtitle="Proposer une offre aux adhérents"
-              onPress={() => router.push('/plus/mes-offres')}
-            />
-          )}
-          <CotisationRow />
-          <ListRow neutral icon="info" title="Visite guidée" subtitle="Revoir la présentation de l’application" onPress={openTour} />
-          <ListRow
-            neutral
-            icon="lightbulb"
-            title="Un bug ? Une idée ?"
-            subtitle="Écrire à l’équipe d’Allianceo"
-            onPress={() => router.push('/plus/retour')}
-          />
-        </ListSection>
+        <SectionMonEspace />
 
         {(isBureau || isPlatformAdmin) && (
           <BureauBlock>
@@ -113,6 +77,71 @@ export default function PlusScreen() {
         )}
       </View>
     </ScrollView>
+  );
+}
+
+/** Les réglages et contributions de l'adhérent ; « Mes actions » en tête dès qu'on lui a confié une tâche. */
+function SectionMonEspace() {
+  const { isBureau } = useMember();
+  const { modules } = useTenantConfig();
+  const { colors } = useTheme();
+  return (
+    <ListSection title="Mon espace" fond={colors.fondEspace}>
+      {!isBureau && <LigneDeMesActions />}
+      {modules.annuaire && (
+        <ListRow
+          neutral
+          icon="people"
+          title="Ma fiche annuaire"
+          subtitle="Photo, coordonnées, description"
+          onPress={() => router.push('/plus/ma-fiche')}
+        />
+      )}
+      <ListRow
+        neutral
+        icon="newspaper"
+        title="Mes actus"
+        subtitle="Proposer une actu aux adhérents"
+        onPress={() => router.push('/plus/mes-actus')}
+      />
+      {modules.offres && (
+        <ListRow
+          neutral
+          icon="tag"
+          title="Mes offres"
+          subtitle="Proposer une offre aux adhérents"
+          onPress={() => router.push('/plus/mes-offres')}
+        />
+      )}
+      <CotisationRow />
+      <ListRow neutral icon="info" title="Visite guidée" subtitle="Revoir la présentation de l’application" onPress={openTour} />
+      <ListRow
+        neutral
+        icon="lightbulb"
+        title="Un bug ? Une idée ?"
+        subtitle="Écrire à l’équipe d’Allianceo"
+        onPress={() => router.push('/plus/retour')}
+      />
+    </ListSection>
+  );
+}
+
+/**
+ * « Mes actions », pour un adhérent à qui le bureau a confié une tâche : il y voit l'action entière.
+ * Rien tant qu'on ne lui a rien confié. (Le bureau, lui, a le Pilotage.)
+ */
+function LigneDeMesActions() {
+  const actions = useMesActionsDEquipe();
+  if (!actions.data?.length) return null;
+  const aFaire = actions.data.reduce((somme, a) => somme + a.a_faire, 0);
+  const enRetard = actions.data.reduce((somme, a) => somme + a.en_retard, 0);
+  return (
+    <ListRow
+      icon="clipboard"
+      title="Mes actions"
+      subtitle={phraseDeMesTaches({ aFaire, enRetard }) ?? 'Les actions auxquelles vous participez'}
+      onPress={() => router.push('/plus/mes-actions')}
+    />
   );
 }
 

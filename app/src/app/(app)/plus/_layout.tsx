@@ -40,6 +40,9 @@ export default function PlusLayout() {
       <Stack.Screen name="regles" options={{ title: 'Règles de la communauté' }} />
       <Stack.Screen name="bloques" options={{ title: 'Membres bloqués' }} />
       <Stack.Screen name="compte" options={{ title: 'Mon compte' }} />
+      {/* Les actions où l'on m'a confié une tâche : le serveur ne renvoie que celles-là. */}
+      <Stack.Screen name="mes-actions/index" options={{ title: 'Mes actions' }} />
+      <Stack.Screen name="mes-actions/[id]" options={{ title: 'Action' }} />
       <Stack.Screen name="retour" options={{ title: 'Un bug ? Une idée ?', presentation: 'modal' }} />
       {/* The RLS policies enforce it server-side; this hides the screens from other members. */}
       <Stack.Protected guard={isBureau}>
