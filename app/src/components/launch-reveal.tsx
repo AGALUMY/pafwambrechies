@@ -15,11 +15,10 @@ import Animated, {
 import { associationName } from '@/components/association';
 import { Avatar } from '@/components/ui/avatar';
 import { Text } from '@/components/ui/text';
-import { INTRO_HOLD_MS, introPending, markIntroShown } from '@/lib/launch-state';
+import { INTRO_HOLD_MS, INTRO_OPEN_MS as OPEN_MS, introPending, markIntroShown } from '@/lib/launch-state';
 import { useMember } from '@/lib/session';
 import { useTheme } from '@/theme';
 
-const OPEN_MS = 700; // the two halves slide apart, up and down
 const OPEN = Easing.bezier(0.65, 0, 0.25, 1);
 
 /**

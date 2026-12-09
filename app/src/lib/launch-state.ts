@@ -2,6 +2,8 @@
 // feed appearing behind it waits for the end of the "hold" before animating itself in.
 
 export const INTRO_HOLD_MS = 1250;
+/** Then the two halves slide apart: the feed is fully uncovered after INTRO_HOLD_MS + INTRO_OPEN_MS. */
+export const INTRO_OPEN_MS = 700;
 
 let shown = false;
 
