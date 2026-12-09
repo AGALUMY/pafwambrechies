@@ -1,78 +1,56 @@
-import { useState } from 'react';
-
 import type { PageProps } from '../App';
 import { ChoixEmoji } from '../components/ui/ChoixEmoji';
-import { Thread } from '../Discussion';
 import { Drawer } from '../Drawer';
-import { Icon } from '../Icon';
-import { ACTION_STATUTS, nameOf, type Action, type BureauMember, type Tache } from '../lib';
+import { ACTION_STATUTS, nameOf, type Action, type BureauMember } from '../lib';
 import type { BrouillonAction } from '../modeles-actions';
-import { EvenementDeLAction } from './EvenementDeLAction';
-import { PlanningDeLAction } from './PlanningDeLAction';
-import { TONE } from './PilotageViews';
-import { TachesDeLAction } from './TachesDeLAction';
 import { useFicheAction, type FicheActionEtat } from './useFicheAction';
 
+/** L'adresse de la page d'une action (PageAction). */
+export const adresseDeLAction = (actionId: number) => `#action?id=${actionId}`;
+
 type Props = {
-  action: Action | null;
-  /** Ce qui préremplit une nouvelle action (modèle, événement de l'agenda). */
+  /** Ce qui préremplit la nouvelle action (modèle, événement de l'agenda). */
   depart: BrouillonAction | null;
-  taches: Tache[];
   members: BureauMember[];
   profile: PageProps['profile'];
   onClose: () => void;
   onChanged: () => void;
-  onCreee: (id: number) => void;
 };
 
-/** La fiche d'une action du bureau : ses champs, ses tâches et sa discussion. */
-export function FicheAction({ action, depart, taches, members, profile, onClose, onChanged, onCreee }: Props) {
-  const fiche = useFicheAction({ action, depart, moi: profile.id, tenant: profile.tenant_id, onChanged, onClose, onCreee });
-  const { id, champs } = fiche;
+/**
+ * Créer une action : l'essentiel (nom, dates, référent) dans un panneau. Une fois créée, elle
+ * s'ouvre en pleine page (PageAction), où se règlent ses tâches, son planning et sa discussion.
+ */
+export function FicheAction({ depart, members, profile, onClose, onChanged }: Props) {
+  const fiche = useFicheAction({
+    action: null, depart, moi: profile.id, tenant: profile.tenant_id, onChanged, onClose,
+    onCreee: (id) => { location.hash = adresseDeLAction(id); },
+  });
   return (
     <Drawer
       wide
       onClose={fiche.fermer}
-      title={<span className="drawer-title"><span className="emoji-box">{champs.emoji || '📌'}</span>{id ? champs.titre || 'Action' : 'Nouvelle action'}</span>}
-      subtitle={id ? <span className={'pill ' + TONE[champs.statut]}>{champs.statut}</span> : 'Son nom, ses dates et qui s’en occupe. Les tâches s’ajoutent ensuite, dans l’action.'}
+      title={<span className="drawer-title"><span className="emoji-box">{fiche.champs.emoji || '📌'}</span>Nouvelle action</span>}
+      subtitle="Son nom, ses dates et qui s’en occupe. Les tâches s’ajoutent ensuite, dans l’action."
       footer={<PiedDeFiche fiche={fiche} />}>
       <ChampsDeLAction fiche={fiche} members={members} />
-      {id
-        ? <TachesDeLAction actionId={id} taches={taches} />
-        : <TachesDuModele nombre={fiche.tachesPrevues.length} />}
-      {id && <EvenementDeLAction fiche={fiche} />}
-      {id && <PlanningDeLAction actionId={id} />}
-      {id && (
-        <section className="drawer-section">
-          <div className="section-head"><h3>Discussion</h3><span className="muted small">Bureau uniquement</span></div>
-          <Thread profile={profile} actionId={id} placeholder={`Écrire à propos de « ${champs.titre || 'cette action'} »…`} />
-        </section>
-      )}
+      <TachesDuModele nombre={fiche.tachesPrevues.length} />
     </Drawer>
   );
 }
 
 function PiedDeFiche({ fiche }: { fiche: FicheActionEtat }) {
-  if (!fiche.id) {
-    return (
-      <>
-        <span className="grow" />
-        <button className="ghost" onClick={fiche.fermer}>Annuler</button>
-        <button className="primary" disabled={fiche.enCours || !fiche.champs.titre.trim()} onClick={fiche.creer}>{fiche.enCours ? 'Création…' : 'Créer l’action'}</button>
-      </>
-    );
-  }
   return (
     <>
-      <button className="ghost danger" onClick={fiche.supprimer}><Icon name="trash" size={15} /> Supprimer</button>
       <span className="grow" />
-      <span className="muted small" aria-live="polite">{fiche.etat === 'a_enregistrer' ? 'Enregistrement…' : fiche.etat === 'enregistre' ? 'Enregistré ✓' : 'Les modifications s’enregistrent toutes seules'}</span>
-      <button className="primary" onClick={fiche.fermer}>Fermer</button>
+      <button className="ghost" onClick={fiche.fermer}>Annuler</button>
+      <button className="primary" disabled={fiche.enCours || !fiche.champs.titre.trim()} onClick={fiche.creer}>{fiche.enCours ? 'Création…' : 'Créer l’action'}</button>
     </>
   );
 }
 
-function ChampsDeLAction({ fiche, members }: { fiche: FicheActionEtat; members: BureauMember[] }) {
+/** Les champs d'une action : dans le panneau de création, puis dans la colonne de sa page. */
+export function ChampsDeLAction({ fiche, members }: { fiche: FicheActionEtat; members: BureauMember[] }) {
   const { champs, modifier, id } = fiche;
   const personnes = members.filter((m) => m.is_bureau || m.id === champs.referent);
   const statutEtBudget = (

@@ -2,24 +2,27 @@ import { useEffect, useState } from 'react';
 
 import { hashParam, today } from '../lib';
 import { brouillonPourEvenement, type BrouillonAction } from '../modeles-actions';
+import { adresseDeLAction } from './FicheAction';
 import type { CalEvent } from './PilotageViews';
 
-// Quelle fiche d'action est ouverte dans le Pilotage, et avec quoi une nouvelle action démarre.
-//   #pilotage?action=12   ouvre la fiche (lien depuis la Discussion) ;
+// La création d'une action dans le Pilotage, et avec quoi elle démarre. Une action existante
+// s'ouvre en pleine page (PageAction) :
+//   #pilotage?action=12   ancienne adresse d'une action : renvoie vers sa page ;
 //   #pilotage?preparer=7  ouvre une nouvelle action préremplie pour l'événement 7 de l'agenda
 //                         (bouton « Préparer cet événement » de la page Événements).
 
 export function useOuvertureDeFiche(evenements: CalEvent[] | undefined) {
-  const [ouverte, setOuverte] = useState<number | 'new' | null>(() => Number(hashParam('action')) || null);
+  const [ouverte, setOuverte] = useState<'new' | null>(null);
   const [depart, setDepart] = useState<BrouillonAction | null>(null);
   const [evenementAPreparer, setEvenementAPreparer] = useState<number | null>(() => Number(hashParam('preparer')) || null);
 
   useEffect(() => {
     const surChangementDAdresse = () => {
       const action = Number(hashParam('action'));
-      if (action) setOuverte(action);
+      if (action) return location.replace(adresseDeLAction(action));
       setEvenementAPreparer(Number(hashParam('preparer')) || null);
     };
+    surChangementDAdresse();
     addEventListener('hashchange', surChangementDAdresse);
     return () => removeEventListener('hashchange', surChangementDAdresse);
   }, []);
@@ -37,7 +40,8 @@ export function useOuvertureDeFiche(evenements: CalEvent[] | undefined) {
   return {
     ouverte,
     depart,
-    ouvrir: setOuverte,
+    /** Une action existante : sa page entière. */
+    ouvrir: (actionId: number) => { location.hash = adresseDeLAction(actionId); },
     ouvrirNouvelle(brouillon: BrouillonAction | null = null) {
       setDepart(brouillon);
       setOuverte('new');

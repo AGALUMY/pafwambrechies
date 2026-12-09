@@ -113,7 +113,7 @@ function EventCard({ e, action, answers, members, onEdit }: { e: Ev; action: Act
             <button onClick={() => setCompose(true)}><Icon name="mail" size={15} /> Relancer les {silent.length} silencieux</button>
           )}
           {action
-            ? <a className="button" href={`#pilotage?action=${action.id}`} title="L’action du Pilotage qui prépare cet événement"><Icon name="tasks" size={15} /> {action.emoji ? `${action.emoji} ` : ''}Action : {action.titre}</a>
+            ? <a className="button" href={`#action?id=${action.id}`} title="L’action du Pilotage qui prépare cet événement"><Icon name="tasks" size={15} /> {action.emoji ? `${action.emoji} ` : ''}Action : {action.titre}</a>
             : !estPasse(e) && <a className="button" href={`#pilotage?preparer=${e.id}`} title="Créer dans le Pilotage l’action et sa liste de tâches"><Icon name="tasks" size={15} /> Préparer cet événement</a>}
           <button className="icon-btn" onClick={onEdit} aria-label="Modifier" title="Modifier"><Icon name="edit" /></button>
         </div>

@@ -117,6 +117,11 @@ export function useFicheAction({ action, depart, moi, tenant, onChanged, onClose
     onChanged();
   }
 
+  // En quittant la page de l'action, une modification encore en attente part tout de suite.
+  const enregistrementEnAttente = useRef<(() => void) | null>(null);
+  enregistrementEnAttente.current = etat === 'a_enregistrer' ? enregistrer : null;
+  useEffect(() => () => enregistrementEnAttente.current?.(), []);
+
   // Enregistrement automatique : un court délai après la dernière frappe.
   useEffect(() => {
     if (etat !== 'a_enregistrer' || !id) return;

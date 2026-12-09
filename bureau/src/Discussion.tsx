@@ -207,7 +207,7 @@ export function ChatPanel({ profile, onClose }: { profile: Profile; onClose: () 
         <div className="thread-elsewhere">
           <span className="muted xs">Nouveau dans les actions :</span>
           {actionIds.map((id) => (
-            <a key={id} className="chip-mini" href={`#pilotage?action=${id}`}>{titles.get(id) ?? 'Action'} <span className="unread">{unread.get(id)}</span></a>
+            <a key={id} className="chip-mini" href={`#action?id=${id}`}>{titles.get(id) ?? 'Action'} <span className="unread">{unread.get(id)}</span></a>
           ))}
         </div>
       )}
