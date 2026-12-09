@@ -136,3 +136,14 @@ button.mini:hover { border-color: var(--brand); color: var(--brand); }
 .place-etape button { justify-content: center; min-height: 44px; }
 /* Sur téléphone, la barre orange reste déjà en haut : le bandeau de l'action défile avec la page. */
 @media (max-width: 860px) { .page-action-bandeau { position: static; margin: 0; padding: 0; background: none; backdrop-filter: none; border: 0; } }
+
+/* La page « Mes tâches » (pages/PageMesTaches.tsx) : trois groupes, du plus pressé au moins pressé. */
+.mes-taches { display: grid; gap: 16px; max-width: 860px; }
+.mes-taches h1 { margin: 0; }
+.groupe-mes-taches h2 { margin: 0 0 8px; font-family: var(--display); font-size: 17px; display: flex; gap: 8px; align-items: baseline; }
+.groupe-mes-taches.en_retard { border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); }
+.groupe-mes-taches.en_retard h2 { color: var(--bad); }
+.groupe-mes-taches .todo li { min-height: 52px; }
+.lien-ma-tache { display: grid; gap: 2px; color: inherit; text-decoration: none; min-width: 0; padding: 4px 0; }
+.lien-ma-tache:hover .t-title { text-decoration: underline; }
+.lien-ma-tache .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -88,7 +88,7 @@ function MesTaches({ profile, bureau }: { profile: PageProps['profile']; bureau:
   const mine = openTasks.filter((t) => t.responsable === profile.id).sort((x, y) => (x.echeance ?? '9999').localeCompare(y.echeance ?? '9999'));
   return (
         <section className="card">
-      <div className="head"><h2>Mes tâches</h2><a href="#pilotage">Ouvrir le pilotage →</a></div>
+      <div className="head"><h2>Mes tâches</h2><a href="#mes-taches">Toutes mes tâches →</a></div>
       {bureau.loading && !b ? <Skeleton lines={3} /> : mine.length ? (
         <ul className="todo compact">
           {mine.slice(0, 5).map((t) => (

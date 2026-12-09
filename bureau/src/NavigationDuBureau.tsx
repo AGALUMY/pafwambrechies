@@ -1,9 +1,9 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 
 import { ChoixDeLAssociation } from './ChoixDeLAssociation';
 import { BoutonRetour } from './components/FormulaireDeRetour';
 import { Avatar, Icon } from './Icon';
-import { fullName, supabase, type Profile } from './lib';
+import { fullName, supabase, today, type Profile } from './lib';
 
 // Le menu de l'espace bureau. Sur un grand écran, il reste à gauche. Sur un téléphone, une barre en
 // haut porte le nom de la page et un bouton ☰ qui fait glisser ce même menu par-dessus la page.
@@ -22,7 +22,21 @@ type Props = {
   onFermer: () => void;
 };
 
+/** Combien de mes tâches sont en retard : relu à chaque changement de page, pour la pastille du menu. */
+function useNombreDeMesTachesEnRetard(moi: string, page: string) {
+  const [nombre, setNombre] = useState(0);
+  useEffect(() => {
+    let estActif = true;
+    supabase.from('taches').select('id', { count: 'exact', head: true })
+      .eq('responsable', moi).neq('statut', 'Terminé').lt('echeance', today())
+      .then(({ count }) => { if (estActif) setNombre(count ?? 0); });
+    return () => { estActif = false; };
+  }, [moi, page]);
+  return nombre;
+}
+
 export function NavigationDuBureau({ pages, pageActive, association, logo, profile, estPlateforme, estOuvert, onFermer }: Props) {
+  const enRetard = useNombreDeMesTachesEnRetard(profile.id, pageActive);
   return (
     <>
       <aside className="nav" aria-label="Menu">
@@ -36,7 +50,9 @@ export function NavigationDuBureau({ pages, pageActive, association, logo, profi
           {pages.map((p) => (
             <Fragment key={p.path}>
               {p.section && <div className="nav-label">{p.section}</div>}
-              <a href={'#' + p.path} className={p.path === pageActive ? 'active' : ''} onClick={onFermer}><Icon name={p.icon} size={17} />{p.label}</a>
+              <a href={'#' + p.path} className={p.path === pageActive ? 'active' : ''} onClick={onFermer}><Icon name={p.icon} size={17} />{p.label}
+                {p.path === 'mes-taches' && enRetard > 0 && <span className="unread" aria-label={`${enRetard} en retard`}>{enRetard}</span>}
+              </a>
             </Fragment>
           ))}
         </nav>
