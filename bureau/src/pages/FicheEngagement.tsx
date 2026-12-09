@@ -7,7 +7,8 @@ import {
   calculerNote, classerEngagement, classerVersionDeLApp, tonDeLaNote, type MembreEngagement,
 } from '../engagement';
 import { Icon } from '../Icon';
-import { formatDay, fullName, supabase, toast, type Recipient } from '../lib';
+import { formatDateTime, formatDay, fullName, supabase, toast, type Recipient } from '../lib';
+import { LIBELLES_DES_REPONSES, resumeDuSuivi, type SuiviDuRappel } from '../rappels-notifications';
 
 /** La barre colorée d'une note sur 100, dans le tableau comme dans la fiche. */
 export function BarreDeNote({ note }: { note: number }) {
@@ -52,6 +53,7 @@ export function FicheEngagement({ membre, actusPubliees, derniereVersionApp, onC
         </ul>
         <h3 className="fiche-titre">Ses actions</h3>
         <ActionsDuMembre membre={membre} actusPubliees={actusPubliees} derniereVersionApp={derniereVersionApp} />
+        {membre.rappel_notifications && <HistoriqueDuRappel suivi={membre.rappel_notifications} />}
       </Drawer>
       {destinataire && <Compose to={destinataire} onClose={() => setDestinataire(null)} />}
     </>
@@ -100,5 +102,22 @@ function ActionsDuMembre({ membre, actusPubliees, derniereVersionApp }: { membre
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Chaque fois qu'il a vu le rappel « notifications coupées » de l'app, et ce qu'il a répondu. */
+function HistoriqueDuRappel({ suivi }: { suivi: SuiviDuRappel }) {
+  return (
+    <>
+      <h3 className="fiche-titre">Rappel des notifications · {resumeDuSuivi(suivi)}</h3>
+      <ul className="plain fiche-lignes">
+        {suivi.historique.map((vue) => (
+          <li key={vue.le} className="fiche-ligne">
+            <span className="grow">{formatDateTime(vue.le)} à {new Date(vue.le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+            <strong className={vue.reponse === 'activees' ? '' : 'muted'}>{LIBELLES_DES_REPONSES[vue.reponse]}</strong>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

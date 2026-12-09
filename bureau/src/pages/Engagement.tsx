@@ -8,6 +8,7 @@ import {
 } from '../engagement';
 import { Avatar, Empty, Skeleton } from '../Icon';
 import { formatDay, fullName, useAsync } from '../lib';
+import { resumeDuSuivi, tonDuSuivi } from '../rappels-notifications';
 import { BarreDeNote, FicheEngagement } from './FicheEngagement';
 
 const NOMBRE_SEMAINES = 12;
@@ -81,20 +82,23 @@ function GraphiqueSemaines({ semaines, total }: { semaines: { semaine: string; a
 
 function TableauMembres({ donnees, filtre }: { donnees: Donnees; filtre: FiltreEngagement }) {
   const [ouvert, setOuvert] = useState<MembreEngagement | null>(null);
+  // Parmi ceux sans notifications, d'abord ceux qui repoussent le plus souvent le rappel de l'app.
+  const avecRappel = filtre === 'sans_notifications';
+  const plusTard = (membre: MembreEngagement) => (avecRappel ? membre.rappel_notifications?.plus_tard ?? 0 : 0);
   // De la meilleure note à la plus basse : les derniers sont ceux avec qui reprendre contact.
   const lignes = donnees.membres
     .map((membre) => ({ membre, statut: classerEngagement(membre), note: calculerNote(membre, donnees.actus_publiees).note }))
     .filter((ligne) => estDansLeFiltre(ligne.membre, ligne.statut, filtre))
-    .sort((a, b) => b.note - a.note || fullName(a.membre).localeCompare(fullName(b.membre), 'fr'));
+    .sort((a, b) => plusTard(b.membre) - plusTard(a.membre) || b.note - a.note || fullName(a.membre).localeCompare(fullName(b.membre), 'fr'));
   if (!lignes.length) return <Empty icon="users" title="Personne dans cette catégorie" />;
   return (
     <div className="card flush engagement-tableau">
       <table>
         <thead>
-          <tr><th>Adhérent</th><th>Note</th><th>Statut</th><th>Dernière visite</th><th>App</th></tr>
+          <tr><th>Adhérent</th><th>Note</th><th>Statut</th><th>Dernière visite</th><th>App</th>{avecRappel && <th>Rappel des notifications</th>}</tr>
         </thead>
         <tbody>
-          {lignes.map(({ membre, statut, note }) => <LigneMembre key={membre.id} membre={membre} statut={statut} note={note} derniereVersionApp={donnees.derniere_version_app} onOuvrir={() => setOuvert(membre)} />)}
+          {lignes.map(({ membre, statut, note }) => <LigneMembre key={membre.id} membre={membre} statut={statut} note={note} derniereVersionApp={donnees.derniere_version_app} avecRappel={avecRappel} onOuvrir={() => setOuvert(membre)} />)}
         </tbody>
       </table>
       {ouvert && <FicheEngagement membre={ouvert} actusPubliees={donnees.actus_publiees} derniereVersionApp={donnees.derniere_version_app} onClose={() => setOuvert(null)} />}
@@ -102,9 +106,9 @@ function TableauMembres({ donnees, filtre }: { donnees: Donnees; filtre: FiltreE
   );
 }
 
-type PropsDeLigne = { membre: MembreEngagement; statut: Statut; note: number; derniereVersionApp?: string | null; onOuvrir: () => void };
+type PropsDeLigne = { membre: MembreEngagement; statut: Statut; note: number; derniereVersionApp?: string | null; avecRappel: boolean; onOuvrir: () => void };
 
-function LigneMembre({ membre, statut, note, derniereVersionApp, onOuvrir }: PropsDeLigne) {
+function LigneMembre({ membre, statut, note, derniereVersionApp, avecRappel, onOuvrir }: PropsDeLigne) {
   const info = infoStatut(statut);
   const app = ETATS_DE_L_APP[classerVersionDeLApp(membre.version_app_du, derniereVersionApp)];
   return (
@@ -114,6 +118,11 @@ function LigneMembre({ membre, statut, note, derniereVersionApp, onOuvrir }: Pro
       <td><span className={'badge ' + info.ton} title={info.aide}>{info.libelle}</span></td>
       <td className="muted">{membre.derniere_visite ? formatDay(membre.derniere_visite) : '—'}</td>
       <td>{app.libelle === '—' ? <span className="muted" title={app.aide}>—</span> : <span className={'badge ' + app.ton} title={app.aide}>{app.libelle}</span>}</td>
+      {avecRappel && (
+        <td>{membre.rappel_notifications
+          ? <span className={'badge ' + tonDuSuivi(membre.rappel_notifications)}>{resumeDuSuivi(membre.rappel_notifications)}</span>
+          : <span className="muted" title="Pas encore vu le rappel de l’app">—</span>}</td>
+      )}
     </tr>
   );
 }

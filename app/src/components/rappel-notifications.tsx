@@ -9,10 +9,16 @@ import { INTRO_HOLD_MS, INTRO_OPEN_MS, introPending } from '@/lib/launch-state';
 import { enablePush, getPushStatus, type PushStatus } from '@/lib/notifications';
 import { useParticipationQueue } from '@/lib/participation';
 import { usePollQueue } from '@/lib/poll-queue';
-import { doitRappeler, lireDernierRappel, noterLeRappel } from '@/lib/rappel-notifications';
+import { doitRappeler, lireDernierRappel, noterLeRappel, reponseSelonLeStatut, type ReponseAuRappel } from '@/lib/rappel-notifications';
 import { useMember } from '@/lib/session';
+import { supabase } from '@/lib/supabase';
 import { useTourOpen } from '@/lib/tour';
 import { useTheme } from '@/theme';
+
+/** Pour le suivi du bureau ; un échec (hors connexion) n'empêche rien. */
+function noterLaReponse(reponse: ReponseAuRappel) {
+  supabase.rpc('noter_rappel_notifications', { p_reponse: reponse }).then(() => undefined, () => undefined);
+}
 
 /**
  * L'état du rappel : relu à l'ouverture et à chaque retour dans l'appli (par exemple au retour
@@ -29,10 +35,15 @@ function useRappelNotifications() {
   useEffect(() => {
     async function verifier() {
       let actuel = await getPushStatus();
-      if (partieDansLesReglages.current && actuel !== 'enabled') actuel = await enablePush().catch(() => actuel);
+      const revientDesReglages = partieDansLesReglages.current;
       partieDansLesReglages.current = false;
+      if (revientDesReglages) {
+        if (actuel !== 'enabled') actuel = await enablePush().catch(() => actuel);
+        noterLaReponse(reponseSelonLeStatut(actuel));
+      }
       setStatut(actuel);
-      if (actuel === 'enabled') setEstDemande(false);
+      // De retour des Réglages, activé ou non, la fenêtre a eu sa réponse : elle se ferme.
+      if (actuel === 'enabled' || revientDesReglages) setEstDemande(false);
       else if (doitRappeler(actuel, lireDernierRappel(), Date.now())) setEstDemande(true);
     }
     // La fenêtre passe par-dessus tout : elle attend que l'écran d'ouverture se soit écarté.
@@ -46,7 +57,10 @@ function useRappelNotifications() {
 
   return {
     statut, estDemande,
-    fermer: () => setEstDemande(false),
+    fermer: () => {
+      noterLaReponse('plus_tard');
+      setEstDemande(false);
+    },
     /** Jamais refusé : la question du téléphone. Déjà refusé : il ne la repose plus, on ouvre les Réglages. */
     async activer() {
       if (statut === 'denied') {
@@ -54,6 +68,7 @@ function useRappelNotifications() {
         return Linking.openSettings();
       }
       const resultat = await enablePush().catch(() => statut ?? 'disabled');
+      noterLaReponse(reponseSelonLeStatut(resultat));
       setStatut(resultat);
       setEstDemande(false);
     },

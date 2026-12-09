@@ -1,4 +1,5 @@
 import { supabase } from './lib';
+import { chargerSuiviDesRappels, type SuiviDuRappel } from './rappels-notifications';
 
 // L'engagement des adhérents (supabase/engagement.sql) : qui ouvre l'app, lit, réagit, répond et
 // propose, sur les 30 derniers jours. Le statut sert à repérer avec qui reprendre contact.
@@ -26,6 +27,8 @@ export type MembreEngagement = {
   offres: number;
   fiche_annuaire: boolean;
   notifications: boolean;
+  /** Ses réponses au rappel « notifications coupées » de l'app, s'il l'a vu. */
+  rappel_notifications?: SuiviDuRappel | null;
 };
 
 export type Engagement = {
@@ -128,9 +131,13 @@ export function compterParStatut(membres: Pick<MembreEngagement, 'jours_visite' 
 }
 
 export async function chargerEngagement(): Promise<Engagement> {
-  const { data, error } = await supabase.rpc('engagement_bureau', { p_jours: PERIODE_JOURS });
+  const [{ data, error }, suivis] = await Promise.all([
+    supabase.rpc('engagement_bureau', { p_jours: PERIODE_JOURS }),
+    chargerSuiviDesRappels(),
+  ]);
   if (error) throw error;
-  return data as Engagement;
+  const engagement = data as Engagement;
+  return { ...engagement, membres: engagement.membres.map((m) => ({ ...m, rappel_notifications: suivis.get(m.id) ?? null })) };
 }
 
 const jourIso = (date: Date) =>
