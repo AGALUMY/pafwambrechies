@@ -16,6 +16,7 @@ import { SentOverlay } from './Compose';
 import { ChatPanel, useUnread } from './Discussion';
 import { PagePlanning } from './pages/PagePlanning';
 import { PageAction } from './pages/PageAction';
+import { PageMesTaches } from './pages/PageMesTaches';
 import { Overview } from './pages/Overview';
 import { Pilotage } from './pages/Pilotage';
 import { Reglages } from './pages/Reglages';
@@ -35,6 +36,7 @@ type Page = { path: string; label: string; icon: string; sub: string; el: (p: Pa
 const PAGES: Page[] = [
   { path: 'accueil', label: 'Vue d’ensemble', icon: 'home', sub: 'L’essentiel de votre association en un coup d’œil', el: Overview },
   { path: 'pilotage', label: 'Pilotage', icon: 'tasks', sub: 'Les actions du bureau et la liste des choses à faire', el: Pilotage },
+  { path: 'mes-taches', label: 'Mes tâches', icon: 'check', sub: '', el: PageMesTaches, enTetePropre: true },
   { path: 'planning', label: 'Planning', icon: 'tasks', sub: '', el: PagePlanning, cache: true, enTetePropre: true },
   { path: 'action', label: 'Action', icon: 'tasks', sub: '', el: PageAction, cache: true, enTetePropre: true },
   // Ancienne adresse des tâches seules : la page de l'action, qui les contient.
