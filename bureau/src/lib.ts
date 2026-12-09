@@ -220,7 +220,9 @@ export const dernierJourDe = (action: Pick<Action, 'date_action' | 'date_fin'>) 
 /** groupe : les lignes d'une même tâche confiée à plusieurs personnes (supabase/taches_a_plusieurs.sql). */
 export type Tache = { id: number; action_id: number; libelle: string; responsable: string | null; echeance: string | null; statut: (typeof TACHE_STATUTS)[number]; priorite: (typeof PRIORITES)[number]; groupe?: string | null;
   /** Qui a changé le statut en dernier, et quand (supabase/taches_qui_coche.sql). */
-  statut_change_par?: string | null; statut_change_le?: string | null };
+  statut_change_par?: string | null; statut_change_le?: string | null;
+  /** L'étape de l'action, et « à ranger » quand elle n'a pas encore de colonne (supabase/etapes_action.sql). */
+  etape_id?: number | null; a_ranger?: boolean };
 export type BureauMember = { id: string; prenom: string | null; nom: string | null; is_bureau: boolean; fonction?: string | null };
 
 /** Les fonctions au bureau, par identifiant de membre (supabase/fonction_bureau.sql). */
@@ -234,7 +236,7 @@ export async function chargerFonctions(): Promise<Map<string, string>> {
 export async function loadBureau() {
   const [actions, taches, members, fonctions] = await Promise.all([
     supabase.from('actions').select('id, emoji, titre, date_action, date_fin, referent, statut, budget, evenement_id').order('date_action'),
-    supabase.from('taches').select('id, action_id, libelle, responsable, echeance, statut, priorite, groupe, statut_change_par, statut_change_le'),
+    supabase.from('taches').select('id, action_id, libelle, responsable, echeance, statut, priorite, groupe, statut_change_par, statut_change_le, etape_id, a_ranger'),
     supabase.rpc('bureau_members'),
     chargerFonctions(),
   ]);

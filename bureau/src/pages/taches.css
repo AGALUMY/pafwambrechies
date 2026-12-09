@@ -1,0 +1,95 @@
+/* La page des tâches d'une action, par étapes (pages/PageTaches.tsx). */
+.page-taches { display: grid; gap: 18px; max-width: 1240px; }
+.taches-tete { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+.taches-tete h1 { margin: 0; }
+.planning-phrase em { font-style: normal; color: var(--bad); }
+.filtre-moi { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); font-size: 14px; font-weight: 550; cursor: pointer; }
+.filtre-moi:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
+
+/* Une étape : carte repliable */
+/* L'étape qui a une bulle ouverte passe devant les suivantes. */
+.etape:has(.bulle) { position: relative; z-index: 20; }
+.etape { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1); }
+.etape-tete { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; }
+.etape-titre { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 48px; padding: 4px 10px; border: 0; background: none; text-align: left; border-radius: var(--r-sm); box-shadow: none; }
+.etape-titre:hover { background: var(--panel-2); }
+.etape-titre h2 { margin: 0; font-family: var(--display); font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+.etape-date { color: var(--muted); font-size: 13px; font-weight: 450; }
+.etape-avancement { display: inline-flex; align-items: center; gap: 10px; color: var(--text-2); font-size: 13px; white-space: nowrap; }
+.etape-avancement .barre { width: 96px; height: 6px; border-radius: 99px; background: var(--neutral-soft); overflow: hidden; }
+.etape-avancement .barre i { display: block; height: 100%; background: var(--ok); border-radius: inherit; transition: width .25s ease-out; }
+.etape-corps { display: grid; gap: 12px; padding: 0 16px 16px; }
+
+/* « À ranger » : la boîte d'arrivée, avec la barre d'ajout */
+.a-ranger { display: grid; gap: 10px; padding: 12px; border: 1.5px dashed var(--line-2); border-radius: var(--r); background: var(--panel-2); transition: background .15s, border-color .15s; }
+.a-ranger-titre { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.a-ranger-cartes { display: flex; flex-wrap: wrap; gap: 8px; }
+.a-ranger-cartes:empty { display: none; }
+.a-ranger-cartes .carte-tache { width: 260px; }
+.survolee { border-color: var(--brand) !important; background: var(--brand-soft) !important; }
+
+.barre-ajout { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.barre-ajout:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.barre-ajout-libelle { flex: 1 1 260px; min-width: 0; border: 0 !important; box-shadow: none !important; background: none; min-height: 40px; }
+.barre-ajout input[type=date], .barre-ajout select { min-height: 40px; width: auto; }
+.barre-ajout .primary { min-height: 40px; }
+
+/* Les trois colonnes */
+.colonnes-taches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.colonne-taches { display: flex; flex-direction: column; gap: 8px; min-height: 120px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel-2); transition: background .15s, border-color .15s; }
+.colonne-taches h3 { display: flex; align-items: center; gap: 8px; margin: 2px 2px 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-2); }
+.colonne-taches h3 i { width: 8px; height: 8px; border-radius: 50%; background: var(--line-2); }
+.c-Haute h3 i { background: var(--bad); }
+.c-Moyenne h3 i { background: var(--warn); }
+.colonne-vide { margin: 8px 4px; color: var(--muted); font-size: 13px; }
+.faites-repli { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 4px 8px; border: 0; background: none; box-shadow: none; color: var(--ok); font-size: 13px; font-weight: 650; border-radius: var(--r-sm); }
+.faites-repli:hover { background: var(--ok-soft); }
+
+/* Une tâche */
+.carte-tache { display: grid; gap: 8px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: var(--shadow-1); cursor: grab; transition: box-shadow .15s, transform .15s; }
+.carte-tache:hover { box-shadow: var(--shadow-2); }
+.carte-tache:active { cursor: grabbing; }
+.carte-tache.faite { animation: apparition-tache .2s ease-out; }
+/* Seul le contenu pâlit : la bulle « Modifier » reste nette. */
+.carte-tache.faite > .carte-tache-haut, .carte-tache.faite .qui, .carte-tache.faite .carte-tache-date { opacity: .65; }
+.carte-tache.faite .carte-tache-libelle { text-decoration: line-through; color: var(--muted); }
+@keyframes apparition-tache { from { opacity: 0; transform: translateY(-4px); } }
+.carte-tache-haut { display: flex; align-items: flex-start; gap: 10px; }
+.carte-tache-haut .check { position: relative; }
+.carte-tache-haut .check::after { content: ''; position: absolute; inset: -12px; }
+.carte-tache-libelle { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.carte-tache-bas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12.5px; }
+.carte-tache .qui { display: inline-flex; gap: 3px; }
+.carte-tache .personne { position: relative; padding: 0; border: 0; background: none; box-shadow: none; border-radius: 50%; min-width: 32px; min-height: 32px; display: inline-grid; place-items: center; }
+.carte-tache .personne.faite .avatar { outline: 2px solid var(--ok); }
+.carte-tache .personne svg { position: absolute; right: -1px; bottom: -1px; background: var(--ok); color: #fff; border-radius: 50%; padding: 1px; }
+.carte-tache-date { margin-left: auto; color: var(--muted); }
+.carte-tache-date.retard { color: var(--bad); font-weight: 600; }
+button.mini { min-height: 32px; padding: 3px 10px; font-size: 12.5px; border: 1px dashed var(--line-2); border-radius: 99px; background: var(--panel); color: var(--text-2); box-shadow: none; }
+button.mini:hover { border-color: var(--brand); color: var(--brand); }
+
+/* La petite fenêtre « Modifier » */
+.ancre-bulle { position: relative; display: inline-flex; }
+.bulle { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; display: grid; gap: 10px; width: 280px; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow-3); cursor: default; }
+.etape-tete .bulle { left: auto; right: 0; }
+.choix-personnes { margin: 0; padding: 0; border: 0; display: grid; gap: 2px; }
+.choix-personnes legend { padding: 0; margin-bottom: 4px; font-size: 12px; font-weight: 650; color: var(--muted); }
+.choix-personnes label { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 6px; border-radius: var(--r-sm); font-size: 14px; cursor: pointer; }
+.choix-personnes label:hover { background: var(--panel-2); }
+.choix-personnes p { margin: 2px 6px 0; }
+.champ-bulle { display: grid; gap: 4px; font-size: 12px; font-weight: 650; color: var(--muted); }
+.champ-bulle input, .champ-bulle select { font-weight: 450; }
+
+.ajout-etape { display: flex; gap: 8px; max-width: 520px; }
+.ajout-etape input { flex: 1; }
+
+@media (max-width: 900px) {
+  .colonnes-taches { grid-template-columns: 1fr; }
+  .etape-tete { flex-wrap: wrap; gap: 4px 12px; }
+  .etape-titre { flex-wrap: wrap; row-gap: 2px; }
+  .etape-avancement { order: 3; flex: 1 1 100%; padding: 0 10px 6px 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .carte-tache.faite { animation: none; }
+  .carte-tache, .etape-avancement .barre i { transition: none; }
+}
