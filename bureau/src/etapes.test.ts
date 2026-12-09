@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { changementDesPersonnes, changementPourColonne, etapeDeLaTache, rangerLesTaches, type Etape } from './etapes';
+import { changementDesPersonnes, changementPourColonne, etapeDeLaTache, ordreApresDeplacement, rangerLesTaches, type Etape } from './etapes';
 import type { Tache } from './lib';
 
 const etape = (id: number, ordre: number, echeance: string | null): Etape => ({ id, action_id: 1, nom: `É${id}`, ordre, echeance });
@@ -60,5 +60,24 @@ describe('changementDesPersonnes', () => {
   });
   it('retire tout le monde : la tâche reste, sans personne', () => {
     expect(changementDesPersonnes([tache(1)], [], 'neuf').reaffecter).toEqual({ id: 1, responsable: null });
+  });
+});
+
+describe('ordreApresDeplacement', () => {
+  const etape = (id: number, ordre: number): Etape => ({ id, action_id: 1, nom: `E${id}`, ordre, echeance: null });
+  const etapes = [etape(1, 0), etape(2, 1), etape(3, 2), etape(9, 5)];
+
+  it('fait monter une étape d’un cran et renumérote', () => {
+    expect(ordreApresDeplacement(etapes, 9, -1)).toEqual([{ id: 9, ordre: 2 }, { id: 3, ordre: 3 }]);
+  });
+  it('fait descendre la première étape après la deuxième', () => {
+    expect(ordreApresDeplacement(etapes, 1, 1)).toEqual([{ id: 2, ordre: 0 }, { id: 1, ordre: 1 }, { id: 9, ordre: 3 }]);
+  });
+  it('ne fait rien au bout de la liste', () => {
+    expect(ordreApresDeplacement(etapes, 1, -1)).toEqual([]);
+    expect(ordreApresDeplacement(etapes, 9, 1)).toEqual([]);
+  });
+  it('départage deux étapes au même rang par leur ordre de création', () => {
+    expect(ordreApresDeplacement([etape(4, 0), etape(3, 0)], 4, -1)).toEqual([{ id: 3, ordre: 1 }]);
   });
 });
