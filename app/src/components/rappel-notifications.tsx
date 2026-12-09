@@ -5,6 +5,7 @@ import { associationName } from '@/components/association';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { INTRO_HOLD_MS, INTRO_OPEN_MS, introPending } from '@/lib/launch-state';
 import { enablePush, getPushStatus, type PushStatus } from '@/lib/notifications';
 import { useParticipationQueue } from '@/lib/participation';
 import { usePollQueue } from '@/lib/poll-queue';
@@ -22,6 +23,8 @@ function useRappelNotifications() {
   const [estDemande, setEstDemande] = useState(false);
   // La personne est partie dans les Réglages depuis la fenêtre : à son retour, on l'enregistre.
   const partieDansLesReglages = useRef(false);
+  // Lu au premier affichage, avant que l'animation d'ouverture ne se marque comme jouée.
+  const [attendLOuverture] = useState(introPending);
 
   useEffect(() => {
     async function verifier() {
@@ -32,10 +35,14 @@ function useRappelNotifications() {
       if (actuel === 'enabled') setEstDemande(false);
       else if (doitRappeler(actuel, lireDernierRappel(), Date.now())) setEstDemande(true);
     }
-    verifier();
+    // La fenêtre passe par-dessus tout : elle attend que l'écran d'ouverture se soit écarté.
+    const minuteur = setTimeout(verifier, attendLOuverture ? INTRO_HOLD_MS + INTRO_OPEN_MS + 300 : 0);
     const abonnement = AppState.addEventListener('change', (etat) => etat === 'active' && verifier());
-    return () => abonnement.remove();
-  }, []);
+    return () => {
+      clearTimeout(minuteur);
+      abonnement.remove();
+    };
+  }, [attendLOuverture]);
 
   return {
     statut, estDemande,
