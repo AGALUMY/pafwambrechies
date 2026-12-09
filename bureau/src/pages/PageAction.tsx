@@ -54,11 +54,11 @@ function ActionEnPleinePage({ action, members, page, profile }: Props) {
       <div className="page-action-colonnes">
         <TachesParEtapes page={page} moi={profile.id} />
         <aside className="page-action-cote">
+          <section className="carte-cote"><EvenementDeLAction fiche={fiche} /></section>
           <section className="carte-cote" aria-labelledby="titre-infos">
             <h2 id="titre-infos">L’action</h2>
             <ChampsDeLAction fiche={fiche} members={members} />
           </section>
-          <section className="carte-cote"><EvenementDeLAction fiche={fiche} /></section>
         </aside>
       </div>
       {discussionOuverte && (
