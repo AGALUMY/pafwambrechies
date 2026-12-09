@@ -9,6 +9,7 @@ import { LaunchReveal } from '@/components/launch-reveal';
 import { NotificationObserver } from '@/components/notification-observer';
 import { ParticipationGate } from '@/components/participation-gate';
 import { PollGate } from '@/components/poll-gate';
+import { RappelNotifications } from '@/components/rappel-notifications';
 import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingState } from '@/components/ui/states';
 import { Text } from '@/components/ui/text';
@@ -51,6 +52,7 @@ export default function AppLayout() {
       <GuidedTour />
       <PollGate />
       <ParticipationGate />
+      <RappelNotifications />
       <NativeTabs tintColor={colors.primary} screenListeners={VIBRER_AU_CHANGEMENT_D_ONGLET}>
         <NativeTabs.Trigger name="(actus)">
           <NativeTabs.Trigger.Label>Actus</NativeTabs.Trigger.Label>
